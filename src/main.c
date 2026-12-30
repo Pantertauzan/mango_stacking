@@ -42,6 +42,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -54,6 +55,9 @@
 #include <wlr/backend/libinput.h>
 #include <wlr/backend/multi.h>
 #include <wlr/backend/wayland.h>
+#if WLR_HAS_X11_BACKEND
+#include <wlr/backend/x11.h>
+#endif
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/wlr_renderer.h>
@@ -291,13 +295,56 @@ static char *env_vars[] = {
 	NULL,
 };
 
+static bool activation_env_set = false;
+
+static void check_nested_backend_cb(struct wlr_backend *b, void *data) {
+	bool *nested = data;
+	if (wlr_backend_is_wl(b)
+#if WLR_HAS_X11_BACKEND
+		|| wlr_backend_is_x11(b)
+#endif
+	) {
+		*nested = true;
+	}
+}
+
+static bool is_nested_backend(void) {
+	const char *backends = getenv("WLR_BACKENDS");
+	if (backends && (strstr(backends, "wayland") || strstr(backends, "x11") ||
+					 strstr(backends, "headless"))) {
+		return true;
+	}
+	if (!server.backend)
+		return false;
+	if (wlr_backend_is_wl(server.backend))
+		return true;
+#if WLR_HAS_X11_BACKEND
+	if (wlr_backend_is_x11(server.backend))
+		return true;
+#endif
+	bool nested = false;
+	if (wlr_backend_is_multi(server.backend)) {
+		wlr_multi_for_each_backend(server.backend, check_nested_backend_cb,
+								   &nested);
+	}
+	return nested;
+}
+
 void set_activation_env() {
+	if (is_nested_backend()) {
+		mango_error(true, WLR_INFO,
+					"Skipping dbus/systemd activation env on nested backend");
+		return;
+	}
+
 	if (!getenv("DBUS_SESSION_BUS_ADDRESS")) {
 		mango_error(true, WLR_INFO,
 					"Not updating dbus execution environment: "
 					"DBUS_SESSION_BUS_ADDRESS not set");
 		return;
 	}
+
+	activation_env_set = true;
 
 	mango_error(true, WLR_INFO, "Updating dbus execution environment");
 
@@ -336,6 +383,13 @@ cleanup:
 }
 
 void unset_activation_env(void) {
+	if (!activation_env_set || is_nested_backend()) {
+		mango_error(true, WLR_INFO,
+					"Skipping dbus/systemd teardown on nested backend");
+		return;
+	}
+	activation_env_set = false;
+
 	if (!getenv("DBUS_SESSION_BUS_ADDRESS")) {
 		mango_error(true, WLR_INFO,
 					"Not clearing dbus execution environment: "
