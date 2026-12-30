@@ -1288,8 +1288,10 @@ void pointer_end_grab_client(bool follow_pointer) {
 		}
 	}
 	gc->drag_to_tile = false;
-	if (commit_geometry)
+	if (commit_geometry) {
+		gc->float_geom = gc->geom;
 		resize(gc, gc->geom, (ResizeOpts){.interact = 0});
+	}
 	if (server.drop_client) {
 		server.drop_client->enable_drop_area_draw = false;
 		client_set_drop_area(server.drop_client);

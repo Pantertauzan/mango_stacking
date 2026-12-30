@@ -280,6 +280,10 @@ struct Client {
 	EdgeSnapZone edge_snap_zone;
 	struct wlr_box pre_snap_geom;
 	bool has_pre_snap_geom;
+	bool has_pre_fullscreen_state;
+	struct wlr_box pre_fullscreen_geom;
+	EdgeSnapZone pre_fullscreen_snap_zone;
+	bool pre_fullscreen_maximized;
 	MangoTitlebar *titlebar;
 	bool no_titlebar;
 };

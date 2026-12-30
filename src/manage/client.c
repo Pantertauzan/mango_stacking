@@ -2355,6 +2355,12 @@ void init_client_properties(Client *c) {
 	c->float_geom.height = 0;
 	c->float_geom.x = 0;
 	c->float_geom.y = 0;
+	c->edge_snap_zone = EDGE_SNAP_NONE;
+	c->has_pre_snap_geom = false;
+	c->has_pre_fullscreen_state = false;
+	c->pre_fullscreen_snap_zone = EDGE_SNAP_NONE;
+	c->pre_fullscreen_maximized = false;
+	memset(&c->pre_fullscreen_geom, 0, sizeof(c->pre_fullscreen_geom));
 	c->scroller_stack_proportion = 0.0f;
 	memset(c->oldmonname, 0, sizeof(c->oldmonname));
 	memcpy(c->opacity_animation.initial_border_color, config.bordercolor,
@@ -3765,6 +3771,16 @@ void client_set_fullscreen(
 	if (c->mon->isoverview)
 		return;
 
+	bool was_fullscreen = c->isfullscreen != 0;
+	if (fullscreen && !was_fullscreen && c->isfloating) {
+		c->pre_fullscreen_geom = c->geom;
+		c->pre_fullscreen_snap_zone = c->edge_snap_zone;
+		c->pre_fullscreen_maximized = c->ismaximizescreen != 0;
+		c->has_pre_fullscreen_state = true;
+		if (!c->ismaximizescreen)
+			c->float_geom = c->geom;
+	}
+
 	c->isfullscreen = fullscreen;
 
 	client_notify_fullscreen(c, fullscreen);
@@ -3786,10 +3802,35 @@ void client_set_fullscreen(
 			resize(c, c->mon->m, (ResizeOpts){.interact = 1});
 
 	} else {
-		c->edge_snap_zone = EDGE_SNAP_NONE;
 		c->bw = c->no_border ? 0 : config.borderpx;
-		if (c->isfloating)
-			client_set_floating_internal(c, 1, false, false);
+		if (c->isfloating && c->has_pre_fullscreen_state) {
+			bool restore_max = c->pre_fullscreen_maximized;
+			EdgeSnapZone restore_zone = c->pre_fullscreen_snap_zone;
+			struct wlr_box restore_geom = c->pre_fullscreen_geom;
+			c->has_pre_fullscreen_state = false;
+			c->pre_fullscreen_maximized = false;
+			c->pre_fullscreen_snap_zone = EDGE_SNAP_NONE;
+			if (restore_max) {
+				c->edge_snap_zone = restore_zone;
+				client_set_maximize_screen(c, 1, false);
+			} else {
+				if (restore_zone != EDGE_SNAP_NONE)
+					restore_geom =
+						edge_snap_target_box(c->mon->w, restore_zone);
+				else
+					restore_geom = winpos_clamp_box(c->mon->w, restore_geom);
+				c->edge_snap_zone = restore_zone;
+				c->float_geom = restore_geom;
+				c->geom = restore_geom;
+				resize(c, restore_geom, (ResizeOpts){.interact = 0});
+				client_update_border_color(c);
+				printstatus(IPC_WATCH_ARRANGGE);
+			}
+		} else {
+			c->edge_snap_zone = EDGE_SNAP_NONE;
+			if (c->isfloating)
+				client_set_floating_internal(c, 1, false, false);
+		}
 	}
 
 	client_reparent_group(c);
