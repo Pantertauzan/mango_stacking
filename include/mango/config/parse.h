@@ -425,6 +425,14 @@ typedef struct {
 	char default_layout[32];
 	int32_t edge_snap_enable;
 	int32_t edge_snap_threshold;
+	int32_t titlebar_enable;
+	int32_t titlebar_height;
+	int32_t titlebar_hide_when_tiled;
+	char titlebar_font[128];
+	float titlebar_bg_active[4];
+	float titlebar_bg_inactive[4];
+	float titlebar_fg_active[4];
+	float titlebar_fg_inactive[4];
 	int32_t float_full_to_top;
 	int32_t drag_tile_to_tile;
 	uint32_t swipe_min_threshold;

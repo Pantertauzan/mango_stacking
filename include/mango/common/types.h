@@ -29,6 +29,7 @@ typedef struct SnapshotMetadata SnapshotMetadata;
 typedef struct LastCursor LastCursor;
 typedef struct MangoJumpLabel MangoJumpLabel;
 typedef struct MangoBarDecoration MangoBarDecoration;
+typedef struct MangoTitlebar MangoTitlebar;
 
 typedef enum WorkspaceOverviewScope {
 	ALL_WORKSPACE,

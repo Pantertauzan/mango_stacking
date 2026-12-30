@@ -23,7 +23,8 @@ enum {
 	XdgImPopup,
 	GroupBar,
 	TabBar,
-	TitleMessageBar
+	TitleMessageBar,
+	TitleBar
 }; /* client types */
 
 #ifdef XWAYLAND
@@ -115,6 +116,7 @@ struct Client {
 	struct wl_listener dissociate;
 	struct wl_listener configure;
 	struct wl_listener set_hints;
+	struct wl_listener set_decorations;
 	struct wl_listener set_geometry;
 	struct wl_listener commmitx11;
 	struct wlr_scene_buffer *xwl_root_buffer;
@@ -274,6 +276,8 @@ struct Client {
 	EdgeSnapZone edge_snap_zone;
 	struct wlr_box pre_snap_geom;
 	bool has_pre_snap_geom;
+	MangoTitlebar *titlebar;
+	bool no_titlebar;
 };
 
 #define CLIENT_GROUP_PREV_OFF offsetof(Client, group_prev)
@@ -489,6 +493,13 @@ bool client_wants_group_bar(Client *c);
 void client_update_group_bar_title(Client *c);
 void client_set_group_bar_config(Client *c);
 void client_remove_group_bar(Client *c);
+int32_t client_titlebar_height(const Client *c);
+void client_add_titlebar(Client *c);
+void client_remove_titlebar(Client *c);
+void client_update_titlebar_title(Client *c);
+void client_update_titlebar_focus(Client *c, bool focused);
+void client_update_titlebar_maximized(Client *c);
+void client_titlebar_apply_config(Client *c);
 bool client_group_swap_focus(Client *c);
 void client_focus_group_member(Client *c);
 void client_check_tab_node_visible(Client *c);

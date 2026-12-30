@@ -11,6 +11,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include "mango/animation/client.h"
 #include "mango/animation/common.h"
 #include "mango/common/input-event-codes.h"
 #include "mango/common/log.h"
@@ -155,6 +156,10 @@ void reapply_property(void) {
 			}
 			client_set_group_config(c);
 			client_set_tab_bar_config(c);
+			client_titlebar_apply_config(c);
+			if (client_surface(c) && client_surface(c)->mapped && c->mon)
+				resize(c, c->geom,
+					   (ResizeOpts){.interact = 0, .force_configure = true});
 
 			const char *appid = client_get_appid(c);
 			const char *title = client_get_title(c);

@@ -4,6 +4,7 @@
 #include "mango/common/server.h"
 #include "mango/common/util.h"
 #include "mango/draw/title-message-bar.h"
+#include "mango/draw/titlebar.h"
 #include "mango/input/seat.h"
 #include "mango/layout/dwindle.h"
 #include "mango/layout/layout.h"
@@ -435,6 +436,11 @@ void buffer_set_effect(Client *c, BufferData data) {
 		return;
 	}
 
+	if (client_titlebar_height(c) > 0) {
+		data.corner_location.top_left = 0;
+		data.corner_location.top_right = 0;
+	}
+
 	wlr_scene_node_for_each_buffer(&c->scene_surface->node,
 								   scene_buffer_apply_effect, &data);
 }
@@ -820,6 +826,29 @@ void client_draw_split_border(Client *c, bool hit_no_border,
 	wlr_scene_node_set_position(&c->splitindicator[1]->node, border_right_x,
 								border_right_y);
 }
+void client_draw_titlebar(Client *c, struct ivec2 offsets) {
+	if (!c || !c->titlebar || !c->titlebar->scene)
+		return;
+
+	int32_t th = client_titlebar_height(c);
+	int32_t bw = (int32_t)c->bw;
+	int32_t w = c->animation.current.width - 2 * bw;
+	if (th <= 0 || w <= 0 || c->animation.current.height < 2 * bw + th ||
+		(c->mon && c->mon->isoverview)) {
+		wlr_scene_node_set_enabled(&c->titlebar->scene->node, false);
+		return;
+	}
+
+	struct fx_corner_radii corners = set_client_corner_location(c);
+	corners.bottom_left = 0;
+	corners.bottom_right = 0;
+
+	float scale = c->mon && c->mon->wlr_output ? c->mon->wlr_output->scale : 1.0f;
+	wlr_scene_node_set_position(&c->titlebar->scene->node, bw, bw);
+	wlr_scene_node_set_enabled(&c->titlebar->scene->node, true);
+	titlebar_render(c->titlebar, w, th, scale, client_get_title(c), corners);
+}
+
 void client_draw_border(Client *c, struct ivec2 offsets) {
 	if (!c || c->iskilling || !client_surface(c)->mapped)
 		return;
@@ -874,7 +903,8 @@ void client_draw_border(Client *c, struct ivec2 offsets) {
 		.corners = current_corner_location,
 	};
 
-	wlr_scene_node_set_position(&c->scene_surface->node, c->bw, c->bw);
+	wlr_scene_node_set_position(&c->scene_surface->node, c->bw,
+								c->bw + client_titlebar_height(c));
 	wlr_scene_rect_set_size(c->border, rect_width, rect_height);
 	wlr_scene_node_set_position(&c->border->node, rect_x, rect_y);
 	wlr_scene_rect_set_corner_radii(c->border, current_corner_location);
@@ -1398,7 +1428,8 @@ static void client_update_wayland_clip(Client *c, const struct wlr_box *clip) {
 	 */
 	struct wlr_box view = {
 		.width = c->animation.current.width - 2 * (int32_t)c->bw,
-		.height = c->animation.current.height - 2 * (int32_t)c->bw,
+		.height = MANGO_MAX(1, c->animation.current.height - 2 * (int32_t)c->bw -
+								   client_titlebar_height(c)),
 	};
 	struct wlr_box view_clip = {
 		.x = clip->x - geometry.x,
@@ -1588,6 +1619,7 @@ void client_set_clip(Client *c) {
 
 		/* Decorations are drawn against the card geometry. */
 		client_draw_border(c, offsets);
+		client_draw_titlebar(c, offsets);
 		client_draw_shadow(c, offsets);
 		client_draw_group_bar(c, offsets);
 		client_draw_tabbar(c, offsets);
@@ -1624,6 +1656,7 @@ void client_set_clip(Client *c) {
 		surface_clip_offset = clip_to_hide(c, &clip_box, offsets);
 
 		client_draw_border(c, offsets);
+		client_draw_titlebar(c, offsets);
 		client_draw_shadow(c, offsets);
 		client_draw_group_bar(c, offsets);
 		client_draw_tabbar(c, offsets);
@@ -1663,6 +1696,7 @@ void client_set_clip(Client *c) {
 
 	int32_t width, height;
 	client_actual_size(c, &width, &height);
+	height = MANGO_MAX(0, height - client_titlebar_height(c));
 
 	struct wlr_box geometry;
 	client_get_geometry(c, &geometry);
@@ -1681,6 +1715,7 @@ void client_set_clip(Client *c) {
 	surface_clip_offset = clip_to_hide(c, &clip_box, offsets);
 
 	client_draw_border(c, offsets);
+	client_draw_titlebar(c, offsets);
 	client_draw_shadow(c, offsets);
 	client_draw_group_bar(c, offsets);
 	client_draw_tabbar(c, offsets);
@@ -2184,7 +2219,8 @@ void resize(Client *c, struct wlr_box geo, ResizeOpts opts) {
 		(!c->isfloating || c == server.grab_client)) {
 		c->geom = geo;
 		c->geom.width = MANGO_MAX(1 + 2 * (int32_t)c->bw, c->geom.width);
-		c->geom.height = MANGO_MAX(1 + 2 * (int32_t)c->bw, c->geom.height);
+		c->geom.height = MANGO_MAX(
+			1 + 2 * (int32_t)c->bw + client_titlebar_height(c), c->geom.height);
 	} else {
 		c->geom = geo;
 		client_set_bounds(c, bbox);
@@ -2239,10 +2275,13 @@ void resize(Client *c, struct wlr_box geo, ResizeOpts opts) {
 	else
 		c->animainit_geom = c->animation.current;
 
-	if (!c->mon->isoverview)
-		c->configure_serial =
-			client_set_size(c, c->geom.width - 2 * c->bw,
-							c->geom.height - 2 * c->bw, opts.force_configure);
+	if (!c->mon->isoverview) {
+		int32_t th = client_titlebar_height(c);
+		c->configure_serial = client_set_size(
+			c, MANGO_MAX(1, c->geom.width - 2 * (int32_t)c->bw),
+			MANGO_MAX(1, c->geom.height - 2 * (int32_t)c->bw - th),
+			opts.force_configure);
+	}
 
 	if (c->configure_serial != 0)
 		c->mon->resizing_count_pending++;
@@ -2259,6 +2298,7 @@ void resize(Client *c, struct wlr_box geo, ResizeOpts opts) {
 		wlr_scene_node_set_position(&c->scene->node, c->geom.x, c->geom.y);
 
 		client_draw_border(c, offsets);
+		client_draw_titlebar(c, offsets);
 		client_get_clip(c, &clip);
 		client_draw_group_bar(c, offsets);
 		client_draw_tabbar(c, offsets);

@@ -409,6 +409,47 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
 		config->edge_snap_enable = atoi(value);
 	} else if (strcmp(key, "edge_snap_threshold") == 0) {
 		config->edge_snap_threshold = atoi(value);
+	} else if (strcmp(key, "titlebar_enable") == 0) {
+		config->titlebar_enable = atoi(value);
+	} else if (strcmp(key, "titlebar_height") == 0) {
+		config->titlebar_height = atoi(value);
+	} else if (strcmp(key, "titlebar_hide_when_tiled") == 0) {
+		config->titlebar_hide_when_tiled = atoi(value);
+	} else if (strcmp(key, "titlebar_font") == 0) {
+		snprintf(config->titlebar_font, sizeof(config->titlebar_font), "%s",
+				 value);
+	} else if (strcmp(key, "titlebar_bg_active") == 0) {
+		int64_t color = parse_color(value);
+		if (color == -1) {
+			mango_error(false, WLR_ERROR, "Invalid titlebar_bg_active: %s\n",
+						value);
+			return false;
+		}
+		convert_hex_to_rgba(config->titlebar_bg_active, color);
+	} else if (strcmp(key, "titlebar_bg_inactive") == 0) {
+		int64_t color = parse_color(value);
+		if (color == -1) {
+			mango_error(false, WLR_ERROR, "Invalid titlebar_bg_inactive: %s\n",
+						value);
+			return false;
+		}
+		convert_hex_to_rgba(config->titlebar_bg_inactive, color);
+	} else if (strcmp(key, "titlebar_fg_active") == 0) {
+		int64_t color = parse_color(value);
+		if (color == -1) {
+			mango_error(false, WLR_ERROR, "Invalid titlebar_fg_active: %s\n",
+						value);
+			return false;
+		}
+		convert_hex_to_rgba(config->titlebar_fg_active, color);
+	} else if (strcmp(key, "titlebar_fg_inactive") == 0) {
+		int64_t color = parse_color(value);
+		if (color == -1) {
+			mango_error(false, WLR_ERROR, "Invalid titlebar_fg_inactive: %s\n",
+						value);
+			return false;
+		}
+		convert_hex_to_rgba(config->titlebar_fg_inactive, color);
 	} else if (strcmp(key, "float_full_to_top") == 0) {
 		config->float_full_to_top = atoi(value);
 	} else if (strcmp(key, "drag_tile_to_tile") == 0) {
@@ -2686,6 +2727,14 @@ void set_value_default() {
 	snprintf(config.default_layout, sizeof(config.default_layout), "tile");
 	config.edge_snap_enable = 1;
 	config.edge_snap_threshold = 8;
+	config.titlebar_enable = 1;
+	config.titlebar_height = 32;
+	config.titlebar_hide_when_tiled = 1;
+	snprintf(config.titlebar_font, sizeof(config.titlebar_font), "Sans 10");
+	convert_hex_to_rgba(config.titlebar_bg_active, 0x1e1e2eff);
+	convert_hex_to_rgba(config.titlebar_bg_inactive, 0x181825ff);
+	convert_hex_to_rgba(config.titlebar_fg_active, 0xcdd6f4ff);
+	convert_hex_to_rgba(config.titlebar_fg_inactive, 0x6c7086ff);
 	config.float_full_to_top = 0;
 	config.swipe_min_threshold = 1;
 	config.gesture_live = 1;
@@ -3072,6 +3121,10 @@ void override_config(void) {
 	config.snap_distance = CLAMP_INT(config.snap_distance, 0, 99999);
 	config.edge_snap_enable = CLAMP_INT(config.edge_snap_enable, 0, 1);
 	config.edge_snap_threshold = CLAMP_INT(config.edge_snap_threshold, 1, 200);
+	config.titlebar_enable = CLAMP_INT(config.titlebar_enable, 0, 1);
+	config.titlebar_height = CLAMP_INT(config.titlebar_height, 16, 128);
+	config.titlebar_hide_when_tiled =
+		CLAMP_INT(config.titlebar_hide_when_tiled, 0, 1);
 	config.cursor_size = CLAMP_INT(config.cursor_size, 4, 512);
 	config.no_border_when_single =
 		CLAMP_INT(config.no_border_when_single, 0, 1);

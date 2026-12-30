@@ -152,6 +152,11 @@ struct MangoServer {
 	Monitor *edge_snap_pending_mon;
 	struct wlr_box edge_snap_pending_box;
 
+	MangoTitlebar *titlebar_hover;
+	Client *titlebar_last_click_client;
+	uint32_t titlebar_last_click_msec;
+	double titlebar_last_click_x, titlebar_last_click_y;
+
 	/* Outputs / monitors */
 	struct wlr_output_layout *output_layout;
 	struct wlr_box scene_geometry;

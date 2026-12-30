@@ -7,6 +7,7 @@
 #include "mango/common/util.h"
 #include "mango/dispatch/bind.h"
 #include "mango/draw/title-message-bar.h"
+#include "mango/draw/titlebar.h"
 #include "mango/ext-protocol/foreign-toplevel.h"
 #include "mango/ext-protocol/text-input.h"
 #include "mango/input/keyboard.h"
@@ -200,7 +201,8 @@ void client_get_clip(Client *c, struct wlr_box *clip) {
 		.x = 0,
 		.y = 0,
 		.width = c->geom.width - 2 * c->bw,
-		.height = c->geom.height - 2 * c->bw,
+		.height = MANGO_MAX(0, c->geom.height - 2 * (int32_t)c->bw -
+								   client_titlebar_height(c)),
 	};
 
 #ifdef XWAYLAND
@@ -518,12 +520,14 @@ void client_update_xwayland_clip(Client *c, struct wlr_box *clip) {
 		return;
 
 	/* Buffer origin (client area) and its logical size. */
+	int32_t th = client_titlebar_height(c);
 	int32_t win_x = c->geom.x + (int32_t)c->bw;
-	int32_t win_y = c->geom.y + (int32_t)c->bw;
+	int32_t win_y = c->geom.y + (int32_t)c->bw + th;
 	int32_t inner_w = c->geom.width - 2 * (int32_t)c->bw;
-	int32_t inner_h = c->geom.height - 2 * (int32_t)c->bw;
+	int32_t inner_h = MANGO_MAX(1, c->geom.height - 2 * (int32_t)c->bw - th);
 	int32_t current_w = c->animation.current.width - 2 * (int32_t)c->bw;
-	int32_t current_h = c->animation.current.height - 2 * (int32_t)c->bw;
+	int32_t current_h =
+		MANGO_MAX(1, c->animation.current.height - 2 * (int32_t)c->bw - th);
 
 	/*
 	 * Whole window visible: sample it exactly as the scene draws it, so a
@@ -634,7 +638,7 @@ void client_update_xwayland_dest_size(Client *c) {
 	} else {
 		struct wlr_box cur = c->animation.current;
 		w = cur.width - 2 * (int32_t)c->bw;
-		h = cur.height - 2 * (int32_t)c->bw;
+		h = cur.height - 2 * (int32_t)c->bw - client_titlebar_height(c);
 	}
 	if (w > 0 && h > 0) {
 		wlr_scene_buffer_set_dest_size(c->xwl_root_buffer, w, h);
@@ -925,6 +929,7 @@ bool client_request_maximize(Client *c, void *data) {
 void client_set_size_bound(Client *c) {
 	struct wlr_xdg_toplevel *toplevel;
 	struct wlr_xdg_toplevel_state state;
+	int32_t th = client_titlebar_height(c);
 
 #ifdef XWAYLAND
 	if (client_is_x11(c)) {
@@ -944,12 +949,12 @@ void client_set_size_bound(Client *c) {
 
 		if ((uint32_t)c->geom.width - 2 * c->bw < (uint32_t)min_w && min_w > 0)
 			c->geom.width = min_w + 2 * c->bw;
-		if ((uint32_t)c->geom.height - 2 * c->bw < (uint32_t)min_h && min_h > 0)
-			c->geom.height = min_h + 2 * c->bw;
+		if (c->geom.height - 2 * (int32_t)c->bw - th < min_h && min_h > 0)
+			c->geom.height = min_h + 2 * (int32_t)c->bw + th;
 		if ((uint32_t)c->geom.width - 2 * c->bw > (uint32_t)max_w && max_w > 0)
 			c->geom.width = max_w + 2 * c->bw;
-		if ((uint32_t)c->geom.height - 2 * c->bw > (uint32_t)max_h && max_h > 0)
-			c->geom.height = max_h + 2 * c->bw;
+		if (c->geom.height - 2 * (int32_t)c->bw - th > max_h && max_h > 0)
+			c->geom.height = max_h + 2 * (int32_t)c->bw + th;
 		return;
 	}
 #endif
@@ -960,17 +965,17 @@ void client_set_size_bound(Client *c) {
 		state.min_width > 0) {
 		c->geom.width = state.min_width + 2 * c->bw;
 	}
-	if ((uint32_t)c->geom.height - 2 * c->bw < state.min_height &&
+	if (c->geom.height - 2 * (int32_t)c->bw - th < (int32_t)state.min_height &&
 		state.min_height > 0) {
-		c->geom.height = state.min_height + 2 * c->bw;
+		c->geom.height = (int32_t)state.min_height + 2 * (int32_t)c->bw + th;
 	}
 	if ((uint32_t)c->geom.width - 2 * c->bw > state.max_width &&
 		state.max_width > 0) {
 		c->geom.width = state.max_width + 2 * c->bw;
 	}
-	if ((uint32_t)c->geom.height - 2 * c->bw > state.max_height &&
+	if (c->geom.height - 2 * (int32_t)c->bw - th > (int32_t)state.max_height &&
 		state.max_height > 0) {
-		c->geom.height = state.max_height + 2 * c->bw;
+		c->geom.height = (int32_t)state.max_height + 2 * (int32_t)c->bw + th;
 	}
 }
 
@@ -2503,6 +2508,11 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 									corner_radii_all(config.border_radius));
 	wlr_scene_node_set_enabled(&c->border->node, true);
 
+	client_add_titlebar(c);
+	if (c->titlebar && c->titlebar->scene)
+		wlr_scene_node_place_below(&c->titlebar->scene->node,
+								   &c->scene_surface->node);
+
 	c->shadow =
 		wlr_scene_shadow_create(c->scene, 0, 0, config.border_radius,
 								config.shadows_blur, config.shadowscolor);
@@ -2528,6 +2538,31 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 
 	client_set_xwayland(c);
 
+#ifdef XWAYLAND
+	if (client_is_x11(c)) {
+		c->no_titlebar =
+			(c->surface.xwayland->decorations !=
+			 WLR_XWAYLAND_SURFACE_DECORATIONS_ALL) ||
+			client_should_ignore_focus(c) || client_is_x11_popup(c);
+	}
+#endif
+
+	{
+		int32_t th = client_titlebar_height(c);
+		if (th > 0 && c->isfloating && !c->iscustomsize &&
+			!c->ismaximizescreen && !c->isfullscreen) {
+			c->geom.height += th;
+			if (c->mon && c->mon->w.height > 0 &&
+				c->geom.height > c->mon->w.height)
+				c->geom.height = c->mon->w.height;
+			if (c->mon &&
+				c->geom.y + c->geom.height > c->mon->w.y + c->mon->w.height)
+				c->geom.y = MANGO_MAX(
+					c->mon->w.y, c->mon->w.y + c->mon->w.height - c->geom.height);
+			c->float_geom = c->geom;
+		}
+	}
+
 	if (!c->isfloating || c->force_tiled_state) {
 		client_set_tiled(c, WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT |
 								WLR_EDGE_RIGHT);
@@ -2536,7 +2571,8 @@ void handle_client_map(struct wl_listener *listener, void *data) {
 	// apply buffer effects of client
 	wlr_scene_node_for_each_buffer(&c->scene_surface->node,
 								   iter_xdg_scene_buffers, c);
-	wlr_scene_node_set_position(&c->scene_surface->node, c->bw, c->bw);
+	wlr_scene_node_set_position(&c->scene_surface->node, c->bw,
+								c->bw + client_titlebar_height(c));
 
 	// set border color
 	client_update_border_color(c);
@@ -2556,7 +2592,8 @@ static bool client_xdg_size_pending(Client *c) {
 	struct wlr_xdg_toplevel_state *state = &c->surface.xdg->toplevel->current;
 
 	return state->width != (int32_t)(c->geom.width - 2 * (int32_t)c->bw) ||
-		   state->height != (int32_t)(c->geom.height - 2 * (int32_t)c->bw);
+		   state->height != (int32_t)(c->geom.height - 2 * (int32_t)c->bw -
+									  client_titlebar_height(c));
 }
 
 void handle_client_commit(struct wl_listener *listener, void *data) {
@@ -2853,6 +2890,7 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 
 	client_remove_group_bar(c);
 	client_remove_tab_bar(c);
+	client_remove_titlebar(c);
 
 	if (c->dim_node) {
 		mango_dim_node_destroy(c->dim_node);
@@ -2896,6 +2934,7 @@ void handle_client_destroy(struct wl_listener *listener, void *data) {
 		wl_list_remove(&c->configure.link);
 		wl_list_remove(&c->dissociate.link);
 		wl_list_remove(&c->set_hints.link);
+		wl_list_remove(&c->set_decorations.link);
 	} else
 #endif
 	{
@@ -2916,6 +2955,7 @@ void handle_client_destroy(struct wl_listener *listener, void *data) {
 	workspace_overview_client_removed(c);
 	pointer_client_destroyed(c);
 	client_tag_states_remove(c);
+	client_remove_titlebar(c);
 	free(c);
 }
 
@@ -2976,6 +3016,7 @@ void handle_client_set_title(struct wl_listener *listener, void *data) {
 	const char *title = client_get_title(c);
 	client_update_group_bar_title(c);
 	client_update_tab_bar_title(c);
+	client_update_titlebar_title(c);
 	title_message_bar_update_title(c);
 	workspace_overview_client_title_changed(c);
 
@@ -3196,9 +3237,11 @@ void client_focus(Client *c, FocusOpts opts) {
 			last_focus_client != c) {
 			last_focus_client->isfocusing = false;
 			client_set_unfocused_opacity_animation(last_focus_client);
+			client_update_titlebar_focus(last_focus_client, false);
 		}
 
 		client_set_focused_opacity_animation(c);
+		client_update_titlebar_focus(c, true);
 
 		// decide whether need to re-arrange
 
@@ -3227,6 +3270,7 @@ void client_focus(Client *c, FocusOpts opts) {
 
 			um->sel->isfocusing = false;
 			client_set_unfocused_opacity_animation(um->sel);
+			client_update_titlebar_focus(um->sel, false);
 
 			if (um->sel->foreign_toplevel) {
 				wlr_foreign_toplevel_handle_v1_set_activated(
@@ -3818,6 +3862,7 @@ void client_set_maximize_screen(Client *c, int32_t maximizescreen,
 	} else if (!c->force_fakemaximize && c->ismaximizescreen) {
 		client_set_maximized(c, true);
 	}
+	client_update_titlebar_maximized(c);
 
 	if (rearrange)
 		arrange(c->mon, false, false);
@@ -4674,6 +4719,66 @@ void client_remove_group_bar(Client *c) {
 	c->group_bar = NULL;
 }
 
+int32_t client_titlebar_height(const Client *c) {
+	if (!c || !config.titlebar_enable || config.titlebar_height <= 0)
+		return 0;
+	if (c->isfullscreen || c->iskilling || c->no_border || c->isoverlay)
+		return 0;
+	if (client_is_unmanaged((Client *)c) || client_is_x11_popup((Client *)c))
+		return 0;
+	if (c->allow_csd || c->no_titlebar)
+		return 0;
+	if (config.titlebar_hide_when_tiled && !c->isfloating)
+		return 0;
+	return config.titlebar_height;
+}
+
+void client_add_titlebar(Client *c) {
+	if (!c || !c->scene || c->titlebar)
+		return;
+	c->titlebar = titlebar_create(c, c->scene);
+	if (c->titlebar) {
+		titlebar_set_focus(c->titlebar, c->isfocusing);
+		titlebar_set_maximized(c->titlebar, c->ismaximizescreen != 0);
+	}
+}
+
+void client_remove_titlebar(Client *c) {
+	if (!c || !c->titlebar)
+		return;
+	titlebar_destroy(c->titlebar);
+	c->titlebar = NULL;
+}
+
+void client_update_titlebar_title(Client *c) {
+	if (!c || !c->titlebar || !c->titlebar->scene ||
+		!c->titlebar->scene->node.enabled)
+		return;
+	if (c->titlebar->width > 0 && c->titlebar->height > 0) {
+		titlebar_render(c->titlebar, c->titlebar->width, c->titlebar->height,
+						c->titlebar->scale, client_get_title(c),
+						c->titlebar->scene_buffer->corners);
+	}
+}
+
+void client_update_titlebar_focus(Client *c, bool focused) {
+	if (!c || !c->titlebar)
+		return;
+	titlebar_set_focus(c->titlebar, focused);
+}
+
+void client_update_titlebar_maximized(Client *c) {
+	if (!c || !c->titlebar)
+		return;
+	titlebar_set_maximized(c->titlebar, c->ismaximizescreen != 0);
+}
+
+void client_titlebar_apply_config(Client *c) {
+	if (!c || !c->titlebar)
+		return;
+	titlebar_mark_dirty(c->titlebar);
+}
+
 bool client_group_swap_focus(Client *c) {
 	if (!client_is_group_member(c) || c->is_group_focus)
 		return false;
@@ -5073,10 +5178,12 @@ void client_get_x11_geometry(Client *c, struct wlr_box *xgeo) {
 	} else {
 		/* Others (non-fullscreen, xwayland_ignore_scale off, unmanaged):
 		 * logical geometry -> physical coordinates, X11 renders 1:1. */
+		int32_t th = client_titlebar_height(c);
 		xgeo->x = c->geom.x + (int32_t)c->bw;
-		xgeo->y = c->geom.y + (int32_t)c->bw;
+		xgeo->y = c->geom.y + (int32_t)c->bw + th;
 		xgeo->width = c->geom.width - 2 * (int32_t)c->bw;
-		xgeo->height = c->geom.height - 2 * (int32_t)c->bw;
+		xgeo->height =
+			MANGO_MAX(1, c->geom.height - 2 * (int32_t)c->bw - th);
 		xwayland_logical_to_x11(xgeo, c->xwayland_scale);
 	}
 }
@@ -5204,10 +5311,11 @@ void handle_xwayland_surface_request_configure(struct wl_listener *listener,
 	c->xwl_req_valid = false;
 
 	if (c->isfloating && c != server.grab_client) {
+		int32_t th = client_titlebar_height(c);
 		new_geo.x = new_geo.x - c->bw;
-		new_geo.y = new_geo.y - c->bw;
+		new_geo.y = new_geo.y - c->bw - th;
 		new_geo.width = new_geo.width + c->bw * 2;
-		new_geo.height = new_geo.height + c->bw * 2;
+		new_geo.height = new_geo.height + c->bw * 2 + th;
 		fix_xwayland_coordinate(&new_geo);
 
 		resize(c,
@@ -5221,6 +5329,22 @@ void handle_xwayland_surface_request_configure(struct wl_listener *listener,
 		 * re-run arrange. */
 		resize(c, c->geom, (ResizeOpts){.force_configure = true});
 		arrange(c->mon, false, false);
+	}
+}
+
+static void
+handle_xwayland_surface_set_decorations(struct wl_listener *listener,
+										void *data) {
+	Client *c = wl_container_of(listener, c, set_decorations);
+	if (!c || c->iskilling)
+		return;
+	c->no_titlebar =
+		(c->surface.xwayland->decorations !=
+		 WLR_XWAYLAND_SURFACE_DECORATIONS_ALL) ||
+		client_should_ignore_focus(c) || client_is_x11_popup(c);
+	if (client_surface(c) && client_surface(c)->mapped && c->mon) {
+		resize(c, c->geom,
+			   (ResizeOpts){.interact = 0, .force_configure = true});
 	}
 }
 
@@ -5248,6 +5372,8 @@ void handle_new_xwayland_surface(struct wl_listener *listener, void *data) {
 		   handle_client_request_fullscreen);
 	LISTEN(&xsurface->events.set_hints, &c->set_hints,
 		   handle_xwayland_surface_set_hints);
+	LISTEN(&xsurface->events.set_decorations, &c->set_decorations,
+		   handle_xwayland_surface_set_decorations);
 	LISTEN(&xsurface->events.set_title, &c->set_title, handle_client_set_title);
 	LISTEN(&xsurface->events.request_maximize, &c->maximize,
 		   handle_client_request_maximize);

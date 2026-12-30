@@ -3,6 +3,7 @@
 #include "mango/common/scene_node.h"
 #include "mango/common/server.h"
 #include "mango/common/util.h"
+#include "mango/draw/titlebar.h"
 #include "mango/input/pointer.h"
 #include "mango/input/seat.h"
 #include "mango/layout/arrange.h"
@@ -141,6 +142,14 @@ static void client_drag_card_destroy_nodes(Client *c) {
 	if (!c)
 		return;
 
+	if (c->drag_card_tree && c->titlebar && c->titlebar->scene &&
+		c->titlebar->scene->node.parent == c->drag_card_tree) {
+		if (c->scene) {
+			wlr_scene_node_reparent(&c->titlebar->scene->node, c->scene);
+			wlr_scene_node_place_below(&c->titlebar->scene->node,
+									   &c->scene_surface->node);
+		}
+	}
 	client_drag_card_restore_group_bars(c);
 	struct client_drag_card_surface *entry, *tmp;
 	wl_list_for_each_safe(entry, tmp, &c->drag_card_surfaces, link) {
@@ -261,6 +270,7 @@ void client_drag_card_layout(Client *c) {
 	c->animation.current = card;
 	wlr_scene_node_set_position(&c->drag_card_tree->node, card.x, card.y);
 	client_draw_group_bar(c, (struct ivec2){0});
+	client_draw_titlebar(c, (struct ivec2){0});
 	wlr_scene_node_raise_to_top(&c->drag_card_tree->node);
 
 	double scale_x = (double)card.width / source.width;
@@ -285,11 +295,13 @@ void client_drag_card_layout(Client *c) {
 #endif
 	int32_t border_x = (int32_t)lround(c->bw * scale_x);
 	int32_t border_y = (int32_t)lround(c->bw * scale_y);
+	int32_t scaled_th =
+		(int32_t)lround(client_titlebar_height(c) * scale_y);
 	struct wlr_box content = {
 		.x = border_x,
-		.y = border_y,
+		.y = border_y + scaled_th,
 		.width = MANGO_MAX(1, card.width - 2 * border_x),
-		.height = MANGO_MAX(1, card.height - 2 * border_y),
+		.height = MANGO_MAX(1, card.height - 2 * border_y - scaled_th),
 	};
 
 	struct wlr_box geometry = {0};
@@ -441,6 +453,9 @@ bool client_drag_card_begin(Client *c, const struct wlr_box *geometry) {
 	wlr_scene_node_set_enabled(&c->drag_card_shield->node, false);
 
 	client_drag_card_attach_group_bars(c);
+	if (c->titlebar && c->titlebar->scene && c->titlebar->scene->node.enabled) {
+		wlr_scene_node_reparent(&c->titlebar->scene->node, tree);
+	}
 	client_drag_card_update(c, geometry);
 	if (c->tab_bar)
 		wlr_scene_node_set_enabled(&c->tab_bar->scene->node, false);

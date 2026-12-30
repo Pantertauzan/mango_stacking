@@ -746,7 +746,9 @@ void handle_xdg_decoration_mode_request(struct wl_listener *listener,
 			deco->requested_mode;
 
 		// If the client did not specify one, use the default mode.
-		if (!c->allow_csd) {
+		if (config.titlebar_enable && !c->allow_csd) {
+			requested_mode = WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
+		} else if (!c->allow_csd) {
 			requested_mode = WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
 		}
 
