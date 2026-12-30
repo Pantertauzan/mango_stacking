@@ -150,23 +150,59 @@ static ConfigFileFormat detect_config_format(const char *full_path,
 	return CONFIG_FORMAT_CONF;
 }
 
+static bool get_user_config_dir(char *buf, size_t size) {
+	const char *xdg = getenv("XDG_CONFIG_HOME");
+	const char *base = NULL;
+	const char *suffix = "";
+
+	if (xdg && xdg[0] != '\0') {
+		base = xdg;
+		suffix = "/mango_conf";
+	} else {
+		const char *home = getenv("HOME");
+		if (!home || home[0] == '\0') {
+			mango_error(false, WLR_ERROR,
+						"HOME environment variable not set.\n");
+			return false;
+		}
+		base = home;
+		suffix = "/.config/mango_conf";
+	}
+
+	size_t len = strlen(base);
+	while (len > 1 && base[len - 1] == '/')
+		len--;
+
+	/* Avoid double slash when base is "/" */
+	if (len == 1 && base[0] == '/')
+		len = 0;
+
+	int written = snprintf(buf, size, "%.*s%s", (int)len, base, suffix);
+	return written > 0 && (size_t)written < size;
+}
+
 static bool resolve_config_path(const char *file_path, char *full_path,
 								size_t size) {
 	if (file_path[0] == '.' && file_path[1] == '/') {
 		const char *rel = file_path + 2;
-		if (server.cli_config_path[0]) {
-			char *config_path = strdup(server.cli_config_path);
+		while (*rel == '/')
+			rel++;
+
+		if (file_paths_count > 0 && file_paths[0] != NULL) {
+			char *config_path = strdup(file_paths[0]);
 			char *config_dir = dirname(config_path);
-			snprintf(full_path, size, "%s/%s", config_dir, rel);
+			if (strcmp(config_dir, "/") == 0)
+				snprintf(full_path, size, "/%s", rel);
+			else
+				snprintf(full_path, size, "%s/%s", config_dir, rel);
 			free(config_path);
+		} else if (server.cli_config_path[0]) {
+			snprintf(full_path, size, "%s", file_path);
 		} else {
-			const char *home = getenv("HOME");
-			if (!home) {
-				mango_error(false, WLR_ERROR,
-							"HOME environment variable not set.\n");
+			char user_dir[960];
+			if (!get_user_config_dir(user_dir, sizeof(user_dir)))
 				return false;
-			}
-			snprintf(full_path, size, "%s/.config/mango/%s", home, rel);
+			snprintf(full_path, size, "%s/%s", user_dir, rel);
 		}
 	} else if (file_path[0] == '~' &&
 			   (file_path[1] == '/' || file_path[1] == '\0')) {
@@ -380,26 +416,22 @@ bool parse_config(void) {
 	if (server.cli_config_path[0]) {
 		snprintf(filename, sizeof(filename), "%s", server.cli_config_path);
 	} else {
-		// Gets the current user home directory.
-		const char *homedir = getenv("HOME");
-		if (!homedir) {
-			// Cannot continue if that fails.
+		char user_dir[960];
+		if (!get_user_config_dir(user_dir, sizeof(user_dir))) {
 			config_error_store_end();
 			return false;
 		}
-		snprintf(filename, sizeof(filename), "%s/.config/mango/config.conf",
-				 homedir);
+		snprintf(filename, sizeof(filename), "%s/config.conf", user_dir);
 		if (access(filename, F_OK) != 0) {
-			snprintf(filename, sizeof(filename), "%s/.config/mango/config.toml",
-					 homedir);
+			snprintf(filename, sizeof(filename), "%s/config.toml", user_dir);
 		}
 
 		if (access(filename, F_OK) != 0) {
-			snprintf(filename, sizeof(filename), "%s/mango/config.conf",
+			snprintf(filename, sizeof(filename), "%s/mango_conf/config.conf",
 					 SYSCONFDIR);
 			if (access(filename, F_OK) != 0) {
-				snprintf(filename, sizeof(filename), "%s/mango/config.toml",
-						 SYSCONFDIR);
+				snprintf(filename, sizeof(filename),
+						 "%s/mango_conf/config.toml", SYSCONFDIR);
 			}
 		}
 	}

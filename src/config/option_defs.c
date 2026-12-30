@@ -2623,9 +2623,9 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
 		}
 
 	} else if (strncmp(key, "source_optional", 15) == 0) {
-		parse_config_file(config, value, false);
+		return parse_config_file(config, value, false);
 	} else if (strncmp(key, "source", 6) == 0) {
-		parse_config_file(config, value, true);
+		return parse_config_file(config, value, true);
 	} else {
 		mango_error(false, WLR_ERROR,
 					"Unknown keyword: "
