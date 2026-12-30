@@ -1,4 +1,5 @@
 #include "mango/input/keyboard.h"
+#include "mango/input/autoscroll.h"
 #include "ctype.h"
 #include "mango/common/log.h"
 #include "mango/common/server.h"
@@ -778,6 +779,16 @@ void handle_keyboard_key(struct wl_listener *listener, void *data) {
 	if (nsyms > 0)
 		memcpy(group->keysyms, syms, sizeof(group->keysyms[0]) * nsyms);
 	syms = group->keysyms;
+
+	if ((autoscroll_is_active() || autoscroll_is_pending()) &&
+		event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+		for (i = 0; i < nsyms; i++) {
+			if (syms[i] == XKB_KEY_Escape) {
+				autoscroll_handle_key_escape();
+				return;
+			}
+		}
+	}
 
 	int32_t handled = 0;
 	uint32_t mods = wlr_keyboard_get_modifiers(group->keyboard);

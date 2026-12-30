@@ -18,6 +18,7 @@
 #include "mango/ext-protocol/text-input.h"
 #include "mango/ext-protocol/xdg-activation.h"
 #include "mango/ext-protocol/xdg-output.h"
+#include "mango/input/autoscroll.h"
 #include "mango/input/device.h"
 #include "mango/input/keyboard.h"
 #include "mango/input/pointer.h"
@@ -247,6 +248,7 @@ void cleanup(void) {
 
 	unset_activation_env();
 
+	autoscroll_finish();
 	ipc_cleanup();
 	config_watcher_destroy();
 	config_error_nag_destroy();
@@ -556,6 +558,7 @@ void setup(void) {
 
 	server.event_loop = wl_display_get_event_loop(server.display);
 
+	autoscroll_init(server.event_loop);
 	ipc_init(server.event_loop);
 	config_watcher_init(server.event_loop);
 

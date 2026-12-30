@@ -23,6 +23,7 @@
 #include "mango/dispatch/bind.h"
 #include "mango/draw/title-message-bar.h"
 #include "mango/ext-protocol/hdr.h"
+#include "mango/input/autoscroll.h"
 #include "mango/input/device.h"
 #include "mango/input/keyboard.h"
 #include "mango/input/pointer.h"
@@ -180,6 +181,8 @@ void reapply_property(void) {
 }
 
 void reapply_pointer(void) {
+	if (config.autoscroll_mode != AUTOSCROLL_WHEEL)
+		autoscroll_stop();
 	InputDevice *id;
 	struct libinput_device *device;
 	wl_list_for_each(id, &server.input_devices, link) {
