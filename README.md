@@ -1,145 +1,80 @@
-<div align="center">
-  <img src="assets/mango.svg" alt="Mango Logo" width="120"/>
+# mango_stacking
 
-  <h1>Mango Wayland Compositor</h1>
+> **Disclaimer:** This is an unofficial fan fork of [MangoWM](https://github.com/mangowm/mango), **built with AI**. It is not affiliated with, endorsed by, or maintained by the upstream MangoWM project.
 
-  <p>A fast, feature-rich Wayland compositor.</p>
+## What This Fork Changes
 
-<a href="https://github.com/mangowm/mango/stargazers"><img src="https://img.shields.io/github/stars/mangowm/mango?style=flat&color=orange" alt="Stars"/></a>
-<a href="https://github.com/mangowm/mango/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat" alt="License"/></a>
-<a href="https://repology.org/project/mangowm/versions"><img src="https://repology.org/badge/tiny-repos/mangowm.svg" alt="Packaged in"/></a>
-<a href="https://discord.gg/CPjbDxesh5"><img src="https://img.shields.io/discord/1430889676264177687?style=flat&logo=discord&label=discord" alt="Discord"/></a>
+Built on top of upstream MangoWM (`wlroots 0.20` + `scenefx`, XWayland enabled), this fork adds:
 
-</div>
+- **`stacking` layout & edge snapping** — floating/cascaded windows by default, with Windows 11-style left/right/top edge snap preview and drag-away size restore.
+- **Server-side titlebars** — Cairo/Pango header bars with Minimize, Maximize/Restore, and Close buttons, active/inactive styling, Motif hint respect + XWayland Y-offset alignment, and automatic hiding when tiled.
+- **Dual middle-click scrolling** — Windows-style wheel autoscroll (`autoscroll_mode=wheel`) alongside MangoWM's native `hold` mode.
+- **Quickshell live JSON IPC** — NDJSON event & command socket at `$XDG_RUNTIME_DIR/mango-qs.sock` (`MANGO_QS_SOCKET`), plus `wlr-layer-shell`, `wlr-foreign-toplevel-management`, `ext-session-lock`, and screencopy protocols.
+- **Dedicated config directory** — reads `$XDG_CONFIG_HOME/mango_conf/config.conf` (default `~/.config/mango_conf/config.conf`) with `source = ./cfg/name.conf` and live hot-reload, never reading or modifying `~/.config/mango/`.
+- **Side-by-side install** — installs as `mango_stacking` with `mango_stacking.desktop` so it can coexist alongside stock `mangowm`.
 
----
+## Installation (Arch Linux)
 
-https://github.com/user-attachments/assets/bb83004a-0563-4b48-ad89-6461a9b78b1f
-
-https://github.com/user-attachments/assets/0e480a7d-b0c3-459c-97d2-96aabd58667c
-
-
-
-> See all layouts in action at [mangowm.github.io](https://mangowm.github.io/)
-
-## Why Mango?
-
-- **Lightweight & fast** — no functionality compromised
-- **Excellent xwayland support** — run X11 apps without friction(Supports scale without blurring)
-- **Tags, not workspaces** — each tag maintains its own independent window layout
-- **Smooth animations** — window open/move/close, tag transitions, layer surfaces
-- **Flexible layouts** — scroller, vertical-scroller, master-stack, monocle, dwindle and more
-- **Rich window states** — swallow, group, minimize, maximize, global, overlay, fakefullscreen
-- **Window effects** — blur, shadow, corner radius, opacity (via scenefx)
-- **Excellent input method support** — text-input v2/v3
-- **Powerful scratchpad** — sway-style scratchpad, special workspace and named-scratchpad support
-- **label jump overview** — see all windows at a glance with easymotion jump label.
-- **draggable workspace overview** — inspect only non-empty tags and drag windows between them.
-- **Gnome-style application switcher** — quick switching between apps
-- **IPC** — send/receive messages from external programs
-- **Hot-reload config** — no restart needed for keybinding changes
-- **Zero flickering** — every frame is correct
-
-## Vision
-
-**Stability first.** After months of testing, Mango is solid enough for daily use. Breaking changes will be minimal.
-
-**Practicality over novelty.** Features get added when they genuinely improve daily workflows — not for the sake of completeness.
-
-**Focused scope.** Niche requests are evaluated by community interest. Significant upvotes move things forward.
-
-## AI Policy
-
-- **Pull requests:** AI may be used to assist in preparing a pull request (PR), but direct AI-generated PRs are not accepted. Contributors must clearly understand what the code does, whether the implementation is reasonable and rigorous, whether it wastes resources, and whether the implementation is sufficiently convergent rather than scattered.
-
-- **Bug reports:** Using AI to report bugs is acceptable. AI-provided information may serve as reference material, which is preferable to reports that provide no reference information.
-
-## Installation
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/mangowm.svg)](https://repology.org/project/mangowm/versions)
-
-### Arch Linux
+### One-script install
 
 ```bash
-yay -S mangowm-git
-```
-#### use my config
-- install dependencies
-```
-yay -S rofi foot xdg-desktop-portal-wlr swaybg waybar wl-clip-persist cliphist wl-clipboard wlsunset xfce-polkit swaync pamixer wlr-dpms sway-audio-idle-inhibit-git swayidle dimland-git brightnessctl swayosd wlr-randr grim slurp satty swaylock-effects-git wlogout sox
-```
-- clone config
-```
-git clone https://github.com/DreamMaoMao/mango-config.git ~/.config/mango
+curl -fsSL https://raw.githubusercontent.com/Pantertauzan/mango_stacking/main/install.sh | bash
 ```
 
-### Other distributions
+Or from a local clone:
 
-See the [Installation Guide](https://mangowm.github.io/docs/wm/installation) for Fedora, Gentoo, Guix, NixOS, openSUSE, PikaOS, AerynOS, and building from source.
+```bash
+git clone https://github.com/Pantertauzan/mango_stacking.git
+cd mango_stacking
+./install.sh
+```
 
-## Documentation
+`install.sh` installs the required Arch packages via `pacman`, compiles a release build (`build-release`, XWayland enabled, no ASan), installs `/usr/local/bin/mango_stacking`, links `/usr/share/wayland-sessions/mango_stacking.desktop` for display managers, and copies a starter config to `~/.config/mango_conf/config.conf` if you don't already have one.
 
-- **[mangowm.github.io](https://mangowm.github.io/)** — website docs with configuration reference, keybindings, layouts, IPC, and more
-- **[GitHub Wiki](https://github.com/mangowm/mango/wiki/)** — community-maintained wiki
+> Note: `ninja install` also places `mmsg`, `mangonag`, `mango-portals.conf`, and `mango-session.target` under `/usr/local`, which does not overwrite `/usr` files from stock `mangowm` but will take precedence over `/usr/bin/{mmsg,mangonag}` if `/usr/local/bin` precedes `/usr/bin` in `PATH`.
 
-## Community
+### Nested Wayland test (without installing)
 
-Join us on **[Discord](https://discord.gg/CPjbDxesh5)**
+```bash
+meson setup build-release -Dxwayland=enabled --buildtype=release --sysconfdir=/etc
+ninja -C build-release
+WLR_BACKENDS=wayland ./build-release/mango_stacking -c ./test-config.conf
+```
 
-## Acknowledgements
+## Configuration
 
-- [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots) — Wayland protocol implementation
-- [dwl](https://codeberg.org/dwl/dwl) — the foundation Mango builds on
-- [scenefx](https://github.com/wlrfx/scenefx) — window effects library
-- [owl](https://github.com/dqrk0jeste/owl) — animation groundwork
-- [sway](https://github.com/swaywm/sway) — protocol reference
+Default path: `~/.config/mango_conf/config.conf` (`$XDG_CONFIG_HOME/mango_conf/config.conf`). Native `source = ./cfg/name.conf` and automatic hot-reload are preserved.
 
-## Sponsor
+Fork-specific options:
 
-If Mango makes your desktop better, consider supporting its development.
+```ini
+# source = ./cfg/titlebars.conf
 
-Thanks to everyone who has sponsored this project:
+# Quickshell IPC
+# exec_once=quickshell
+qs_ipc_enable=1
 
-<table>
-  <tr>
-    <!-- add new sponsors here: copy the <td>...</td> block below -->
-    <td align="center">
-      <a href="https://github.com/dl09r">
-        <img src="https://unavatar.io/github/dl09r" width="48" style="border-radius:50%"/><br/>
-        <sub>dl09r</sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/tonybanters">
-        <img src="https://unavatar.io/github/tonybanters" width="48" style="border-radius:50%"/><br/>
-        <sub>tonybanters</sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/vinthara">
-        <img src="https://unavatar.io/github/vinthara" width="48" style="border-radius:50%"/><br/>
-        <sub>vinthara</sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/stepbrobd">
-        <img src="https://unavatar.io/github/stepbrobd" width="48" style="border-radius:50%"/><br/>
-        <sub>stepbrobd</sub>
-      </a>
-    </td>
-  </tr>
-</table>
+# Stacking & edge snapping
+default_layout=stacking
+edge_snap_enable=1
+edge_snap_threshold=8
 
-Crypto donations accepted:
+# Server-side titlebars
+titlebar_enable=1
+titlebar_height=32
+titlebar_hide_when_tiled=1
+titlebar_font=Sans 10
+titlebar_bg_active=0x1e1e2eff
+titlebar_bg_inactive=0x181825ff
+titlebar_fg_active=0xcdd6f4ff
+titlebar_fg_inactive=0x6c7086ff
 
-<table>
-  <tr>
-    <td valign="middle">
-      <strong>Network:</strong> BEP20 (BSC)<br/>
-      <strong>Address:</strong> <code>0xf9cda472f2556671d2504afc4c35340ec5615da1</code>
-    </td>
-    <td valign="middle">
-      <img width="120" alt="sponsor QR" src="assets/crypto_sponserme_qrcode.png" />
-    </td>
-  </tr>
-</table>
+# Middle-click scrolling (off, hold, wheel)
+autoscroll_mode=wheel
+autoscroll_speed=1.5
+autoscroll_deadzone=12
+```
+
+## Credits & License
+
+Based on [MangoWM](https://github.com/mangowm/mango). Licensed under GPL-3.0 — see [LICENSE](LICENSE).
