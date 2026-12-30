@@ -364,6 +364,12 @@ typedef struct {
 	int file_index;
 } MouseBinding;
 
+typedef enum AutoscrollMode {
+	AUTOSCROLL_OFF = 0,
+	AUTOSCROLL_HOLD,
+	AUTOSCROLL_WHEEL,
+} AutoscrollMode;
+
 typedef struct {
 	int32_t animations;
 	int32_t layer_animations;
@@ -433,6 +439,10 @@ typedef struct {
 	float titlebar_bg_inactive[4];
 	float titlebar_fg_active[4];
 	float titlebar_fg_inactive[4];
+	int32_t autoscroll_mode;
+	double autoscroll_speed;
+	int32_t autoscroll_deadzone;
+	int32_t autoscroll_threshold_ms;
 	int32_t float_full_to_top;
 	int32_t drag_tile_to_tile;
 	uint32_t swipe_min_threshold;

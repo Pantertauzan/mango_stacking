@@ -696,11 +696,25 @@ void configure_pointer(struct wlr_input_device *wlr_device,
 		libinput_device_config_middle_emulation_set_enabled(
 			device, middle_button_emulation);
 
-	if (libinput_device_config_scroll_get_methods(device) !=
-		LIBINPUT_CONFIG_SCROLL_NO_SCROLL)
+	uint32_t avail_scroll = libinput_device_config_scroll_get_methods(device);
+	if (!is_trackpad) {
+		if (config.autoscroll_mode == AUTOSCROLL_WHEEL) {
+			/* Disable libinput on-button scroll so BTN_MIDDLE reaches the
+			 * compositor. */
+			scroll_method = LIBINPUT_CONFIG_SCROLL_NO_SCROLL;
+		} else if (config.autoscroll_mode == AUTOSCROLL_HOLD &&
+				   (avail_scroll & LIBINPUT_CONFIG_SCROLL_ON_BUTTON_DOWN)) {
+			scroll_method = LIBINPUT_CONFIG_SCROLL_ON_BUTTON_DOWN;
+			if (!rule || rule->scroll_button == UINT32_MAX)
+				scroll_button = config.mouse_scroll_button
+									? config.mouse_scroll_button
+									: BTN_MIDDLE;
+		}
+	}
+	if (avail_scroll != LIBINPUT_CONFIG_SCROLL_NO_SCROLL)
 		libinput_device_config_scroll_set_method(device, scroll_method);
-	if (libinput_device_config_scroll_get_methods(device) ==
-		LIBINPUT_CONFIG_SCROLL_ON_BUTTON_DOWN)
+	if ((avail_scroll & LIBINPUT_CONFIG_SCROLL_ON_BUTTON_DOWN) &&
+		scroll_method == LIBINPUT_CONFIG_SCROLL_ON_BUTTON_DOWN)
 		libinput_device_config_scroll_set_button(device, scroll_button);
 
 	if (libinput_device_config_click_get_methods(device) !=

@@ -450,6 +450,26 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
 			return false;
 		}
 		convert_hex_to_rgba(config->titlebar_fg_inactive, color);
+	} else if (strcmp(key, "autoscroll_mode") == 0) {
+		if (strcmp(value, "off") == 0 || strcmp(value, "0") == 0)
+			config->autoscroll_mode = AUTOSCROLL_OFF;
+		else if (strcmp(value, "hold") == 0 || strcmp(value, "1") == 0)
+			config->autoscroll_mode = AUTOSCROLL_HOLD;
+		else if (strcmp(value, "wheel") == 0 || strcmp(value, "2") == 0)
+			config->autoscroll_mode = AUTOSCROLL_WHEEL;
+		else {
+			mango_error(false, WLR_ERROR,
+						"Invalid autoscroll_mode (expected off|hold|wheel): "
+						"%s\n",
+						value);
+			return false;
+		}
+	} else if (strcmp(key, "autoscroll_speed") == 0) {
+		config->autoscroll_speed = atof(value);
+	} else if (strcmp(key, "autoscroll_deadzone") == 0) {
+		config->autoscroll_deadzone = atoi(value);
+	} else if (strcmp(key, "autoscroll_threshold_ms") == 0) {
+		config->autoscroll_threshold_ms = atoi(value);
 	} else if (strcmp(key, "float_full_to_top") == 0) {
 		config->float_full_to_top = atoi(value);
 	} else if (strcmp(key, "drag_tile_to_tile") == 0) {
@@ -2735,6 +2755,10 @@ void set_value_default() {
 	convert_hex_to_rgba(config.titlebar_bg_inactive, 0x181825ff);
 	convert_hex_to_rgba(config.titlebar_fg_active, 0xcdd6f4ff);
 	convert_hex_to_rgba(config.titlebar_fg_inactive, 0x6c7086ff);
+	config.autoscroll_mode = AUTOSCROLL_WHEEL;
+	config.autoscroll_speed = 1.5;
+	config.autoscroll_deadzone = 12;
+	config.autoscroll_threshold_ms = 180;
 	config.float_full_to_top = 0;
 	config.swipe_min_threshold = 1;
 	config.gesture_live = 1;
@@ -3125,6 +3149,15 @@ void override_config(void) {
 	config.titlebar_height = CLAMP_INT(config.titlebar_height, 16, 128);
 	config.titlebar_hide_when_tiled =
 		CLAMP_INT(config.titlebar_hide_when_tiled, 0, 1);
+	config.autoscroll_mode =
+		CLAMP_INT(config.autoscroll_mode, AUTOSCROLL_OFF, AUTOSCROLL_WHEEL);
+	if (config.autoscroll_speed < 0.1)
+		config.autoscroll_speed = 0.1;
+	if (config.autoscroll_speed > 20.0)
+		config.autoscroll_speed = 20.0;
+	config.autoscroll_deadzone = CLAMP_INT(config.autoscroll_deadzone, 0, 200);
+	config.autoscroll_threshold_ms =
+		CLAMP_INT(config.autoscroll_threshold_ms, 0, 1000);
 	config.cursor_size = CLAMP_INT(config.cursor_size, 4, 512);
 	config.no_border_when_single =
 		CLAMP_INT(config.no_border_when_single, 0, 1);
