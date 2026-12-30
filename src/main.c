@@ -1010,7 +1010,7 @@ int32_t main(int32_t argc, char *argv[]) {
 		} else if (c == 'd') {
 			server.cli_debug_log = true;
 		} else if (c == 'v') {
-			printf("mango " VERSION "\n");
+			printf("mango_stacking " VERSION "\n");
 			return EXIT_SUCCESS;
 		} else if (c == 'c') {
 			snprintf(server.cli_config_path, sizeof(server.cli_config_path),
@@ -1044,10 +1044,10 @@ int32_t main(int32_t argc, char *argv[]) {
 	cleanup();
 	return EXIT_SUCCESS;
 usage:
-	printf("Usage: mango [OPTIONS]\n"
+	printf("Usage: mango_stacking [OPTIONS]\n"
 		   "\n"
 		   "Options:\n"
-		   "  -v             Show mango version\n"
+		   "  -v             Show mango_stacking version\n"
 		   "  -d             Enable debug log\n"
 		   "  -c <file>      Use custom configuration file\n"
 		   "  -s <command>   Execute startup command\n"

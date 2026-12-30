@@ -1,4 +1,4 @@
-project('mango', ['c'],
+project('mango_stacking', ['c'],
   version : '0.19.23',
 )
 
@@ -103,7 +103,7 @@ mango_sources = files(run_command(find, 'src', '-name', '*.c', check: true).stdo
 
 mango_inc = include_directories('.', 'include')
 
-executable('mango',
+executable('mango_stacking',
   mango_sources,
 
   wayland_sources,
@@ -231,7 +231,7 @@ executable('mangonag',
 mandir = get_option('mandir')
 desktop_install_dir = join_paths(prefix, 'share/wayland-sessions')
 portal_install_dir = join_paths(prefix, 'share/xdg-desktop-portal')
-install_data('assets/mango.desktop', install_dir : desktop_install_dir)
+install_data('assets/mango_stacking.desktop', install_dir : desktop_install_dir)
 install_data('assets/mango-portals.conf', install_dir : portal_install_dir)
 install_data('assets/config.conf', install_dir : join_paths(sysconfdir, 'mango_conf'))
 install_data('assets/config.toml', install_dir : join_paths(sysconfdir, 'mango_conf'))

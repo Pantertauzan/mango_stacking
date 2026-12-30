@@ -2,9 +2,11 @@
 /.vscode
 /result
 /build
+/build-release
 /mango-wlonly
 config.h
 /mango
+/mango_stacking
 mango.o
 util.o
 *-protocol.h
