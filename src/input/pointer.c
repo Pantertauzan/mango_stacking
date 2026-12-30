@@ -5,6 +5,7 @@
 #include "mango/common/server.h"
 #include "mango/common/util.h"
 #include "mango/dispatch/bind.h"
+#include "mango/draw/titlebar.h"
 #include "mango/input/device.h"
 #include "mango/input/keyboard.h"
 #include "mango/input/seat.h"
@@ -21,6 +22,7 @@
 #include "mango/overview/overview.h"
 #include "mango/switcher/switcher.h"
 #include "mango/workspace_overview/workspace_overview.h"
+#include <math.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/backend/libinput.h>
 #include <wlr/types/wlr_cursor.h>
@@ -134,7 +136,8 @@ pointer_constraint_hint_position(struct wlr_pointer_constraint_v1 *constraint,
 	struct wlr_box box = pointer_client_warp_box(c);
 	double scale = pointer_surface_scale(c);
 	double x = box.x + c->bw + constraint->current.cursor_hint.x / scale;
-	double y = box.y + c->bw + constraint->current.cursor_hint.y / scale;
+	double y = box.y + c->bw + client_titlebar_height(c) +
+			   constraint->current.cursor_hint.y / scale;
 	if (!wlr_box_contains_point(&c->geom, x, y)) {
 		return false;
 	}
@@ -155,7 +158,8 @@ static bool pointer_locked_constraint_applies(
 	double scale = pointer_surface_scale(c);
 	struct wlr_box box = pointer_client_warp_box(c);
 	double sx = (server.cursor->x - box.x - c->bw) * scale;
-	double sy = (server.cursor->y - box.y - c->bw) * scale;
+	double sy =
+		(server.cursor->y - box.y - c->bw - client_titlebar_height(c)) * scale;
 	return pixman_region32_contains_point(&constraint->region, floor(sx),
 										  floor(sy), NULL);
 }
@@ -244,6 +248,12 @@ void pointer_check_confine_client(void) {
 void pointer_client_destroyed(Client *c) {
 	if (confine_pointer_last == c) {
 		confine_pointer_last = NULL;
+	}
+	if (server.titlebar_last_click_client == c) {
+		server.titlebar_last_click_client = NULL;
+	}
+	if (server.titlebar_hover && server.titlebar_hover->client == c) {
+		server.titlebar_hover = NULL;
 	}
 }
 
@@ -358,7 +368,8 @@ pointer_warp_into_constraint(struct wlr_pointer_constraint_v1 *constraint,
 	pixman_region32_t *region = &constraint->region;
 	struct wlr_box box = pointer_client_warp_box(c);
 	double sx = (server.cursor->x - box.x - c->bw) * scale;
-	double sy = (server.cursor->y - box.y - c->bw) * scale;
+	double sy =
+		(server.cursor->y - box.y - c->bw - client_titlebar_height(c)) * scale;
 	if (pixman_region32_empty(region) ||
 		pixman_region32_contains_point(region, floor(sx), floor(sy), NULL)) {
 		return;
@@ -368,7 +379,7 @@ pointer_warp_into_constraint(struct wlr_pointer_constraint_v1 *constraint,
 	pointer_region_closest_point(region, sx, sy, &cx, &cy);
 
 	wlr_cursor_warp(server.cursor, NULL, box.x + c->bw + cx / scale,
-					box.y + c->bw + cy / scale);
+					box.y + c->bw + client_titlebar_height(c) + cy / scale);
 }
 
 static Client *
@@ -1048,7 +1059,7 @@ void pointer_resize_floating_window(Client *gc, double x, double y) {
 	uint32_t edge = server.resize_edge;
 	int32_t bw = (int32_t)gc->bw;
 	int32_t min_w = 1 + 2 * bw;
-	int32_t min_h = 1 + 2 * bw;
+	int32_t min_h = 1 + 2 * bw + client_titlebar_height(gc);
 	int32_t cdx = 0, cdy = 0;
 	struct wlr_box box = gc->geom;
 
@@ -1420,6 +1431,28 @@ void pointer_process_motion(uint32_t time, struct wlr_input_device *device,
 				mango_bar_decoration_set_close_hover(hover, true);
 			server.group_bar_hover = hover;
 		}
+
+		MangoTitlebar *tb_hover = NULL;
+		TitlebarButton tb_btn = TITLEBAR_BTN_NONE;
+		if (!surface && c && !bar) {
+			double lx = 0, ly = 0;
+			if (titlebar_hit_test(c, server.cursor->x, server.cursor->y, &lx,
+								  &ly)) {
+				tb_hover = c->titlebar;
+				tb_btn =
+					titlebar_button_at(tb_hover->width, tb_hover->height, lx, ly);
+			}
+		}
+		if (server.titlebar_hover && server.titlebar_hover != tb_hover) {
+			titlebar_set_hover(server.titlebar_hover, TITLEBAR_BTN_NONE);
+		}
+		server.titlebar_hover = tb_hover;
+		if (tb_hover) {
+			titlebar_set_hover(tb_hover, tb_btn);
+		}
+	} else if (server.titlebar_hover) {
+		titlebar_set_hover(server.titlebar_hover, TITLEBAR_BTN_NONE);
+		server.titlebar_hover = NULL;
 	}
 
 	if (server.cursor_mode == CurPressed && !server.seat->drag &&
@@ -1786,7 +1819,8 @@ bool pointer_process_button_press(struct wlr_pointer_button_event *event) {
 			return true;
 		}
 
-		node_at_point(server.cursor->x, server.cursor->y, &surface, NULL, NULL,
+		Client *hit_c = NULL;
+		node_at_point(server.cursor->x, server.cursor->y, &surface, &hit_c, NULL,
 					  &bar, NULL, NULL);
 		if (toplevel_from_wlr_surface(surface, &c, &l) >= 0) {
 			if (c && c->scene && c->scene->node.enabled && c->mon &&
@@ -1813,6 +1847,12 @@ bool pointer_process_button_press(struct wlr_pointer_button_event *event) {
 					l->layer_surface->surface) {
 				layer_focus(l);
 			}
+		} else if (hit_c && hit_c->scene && hit_c->scene->node.enabled &&
+				   hit_c->mon && !hit_c->mon->isoverview &&
+				   VISIBLEON(hit_c, hit_c->mon) &&
+				   (!client_is_unmanaged(hit_c) || client_wants_focus(hit_c))) {
+			c = hit_c;
+			client_focus(c, (FocusOpts){.lift = true});
 		}
 
 		// In overview mode, left click jumps and right click closes windows.
@@ -1883,6 +1923,76 @@ bool pointer_process_button_press(struct wlr_pointer_button_event *event) {
 		 * click. */
 		if (bar)
 			return true;
+
+		if (!bar && !surface && c && c->mon && !c->mon->isoverview &&
+			CLEANMASK(mods) == 0) {
+			double lx = 0, ly = 0;
+			if (titlebar_hit_test(c, server.cursor->x, server.cursor->y, &lx,
+								  &ly)) {
+				if (event->button == BTN_LEFT) {
+					TitlebarButton btn = titlebar_button_at(
+						c->titlebar->width, c->titlebar->height, lx, ly);
+					if (btn == TITLEBAR_BTN_CLOSE) {
+						pending_kill_client(c);
+						return true;
+					}
+					if (btn == TITLEBAR_BTN_MAXIMIZE) {
+						if (!c->ismaximizescreen && c->isfloating &&
+							!c->has_pre_snap_geom) {
+							c->pre_snap_geom = c->geom;
+							c->has_pre_snap_geom = true;
+							c->float_geom = c->geom;
+						}
+						client_set_maximize_screen(c, !c->ismaximizescreen,
+												   true);
+						return true;
+					}
+					if (btn == TITLEBAR_BTN_MINIMIZE) {
+						set_minimized(c);
+						return true;
+					}
+
+					bool dbl =
+						server.titlebar_last_click_client == c &&
+						(event->time_msec - server.titlebar_last_click_msec) <=
+							400 &&
+						fabs(server.cursor->x -
+							 server.titlebar_last_click_x) <= 8.0 &&
+						fabs(server.cursor->y -
+							 server.titlebar_last_click_y) <= 8.0;
+					if (dbl) {
+						server.titlebar_last_click_client = NULL;
+						if (!c->ismaximizescreen && c->isfloating &&
+							!c->has_pre_snap_geom) {
+							c->pre_snap_geom = c->geom;
+							c->has_pre_snap_geom = true;
+							c->float_geom = c->geom;
+						}
+						client_set_maximize_screen(c, !c->ismaximizescreen,
+												   true);
+						return true;
+					}
+
+					server.titlebar_last_click_client = c;
+					server.titlebar_last_click_msec = event->time_msec;
+					server.titlebar_last_click_x = server.cursor->x;
+					server.titlebar_last_click_y = server.cursor->y;
+					if (pointer_begin_move_resize(c, CurMove, server.cursor->x,
+												  server.cursor->y, 0))
+						server.grab_button = BTN_LEFT;
+					return true;
+				}
+				if (event->button == BTN_RIGHT) {
+					wlr_scene_node_lower_to_bottom(&c->scene->node);
+					wl_list_remove(&c->flink);
+					wl_list_insert(server.focus_stack.prev, &c->flink);
+					Client *top = client_focus_top(c->mon);
+					if (top && top != c)
+						client_focus(top, (FocusOpts){.lift = true});
+					return true;
+				}
+			}
+		}
 
 		if (event->button == BTN_LEFT && c && !bar &&
 			config.enable_border_resize) {

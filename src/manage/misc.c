@@ -5,6 +5,7 @@
 #include "mango/common/server.h"
 #include "mango/common/util.h"
 #include "mango/data/static_keymap.h"
+#include "mango/draw/titlebar.h"
 #include "mango/input/pointer.h"
 #include "mango/input/seat.h"
 #include "mango/layout/arrange.h"
@@ -316,6 +317,9 @@ void node_at_point(double x, double y, struct wlr_surface **psurface,
 			} else if (data->type == GroupBar || data->type == TabBar ||
 					   data->type == TitleMessageBar) {
 				mangobar = data->owner;
+			} else if (data->type == TitleBar) {
+				MangoTitlebar *tb = data->owner;
+				c = tb ? tb->client : NULL;
 			} else if (data->type == XDGShell || data->type == X11) {
 				c = data->owner;
 			}
