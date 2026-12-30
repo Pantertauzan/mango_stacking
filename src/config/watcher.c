@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/inotify.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -13,26 +14,11 @@
 #include "mango/common/log.h"
 #include "mango/config/parse.h"
 
-#if defined(__linux__)
-#define CONFIG_WATCH_INOTIFY 1
-#elif defined(__APPLE__) || defined(__DragonFly__) || defined(__FreeBSD__) ||  \
-	defined(__NetBSD__) || defined(__OpenBSD__)
-#define CONFIG_WATCH_KQUEUE 1
-#endif
-
-#if defined(CONFIG_WATCH_INOTIFY)
-#include <sys/inotify.h>
-#elif defined(CONFIG_WATCH_KQUEUE)
-#include <fcntl.h>
-#include <sys/event.h>
-#endif
-
 #define CONFIG_WATCH_DEBOUNCE_MS 150
 #define CONFIG_WATCH_MAX_SYMLINK_DEPTH 40
 
 typedef struct {
 	char *path;
-	int fd;
 	bool seen;
 	bool exists;
 	dev_t dev;
@@ -46,12 +32,10 @@ static WatchedFile *watched_files = NULL;
 static int watched_files_count = 0;
 static bool watcher_active = false;
 
-#if defined(CONFIG_WATCH_INOTIFY) || defined(CONFIG_WATCH_KQUEUE)
 static void schedule_check(void) {
 	if (watcher_active && watch_timer != NULL)
 		wl_event_source_timer_update(watch_timer, CONFIG_WATCH_DEBOUNCE_MS);
 }
-#endif
 
 static bool refresh_file_state(WatchedFile *file) {
 	struct stat st;
@@ -81,11 +65,8 @@ static bool refresh_file_state(WatchedFile *file) {
 }
 
 static void clear_watched_files(void) {
-	for (int i = 0; i < watched_files_count; i++) {
-		if (watched_files[i].fd >= 0)
-			close(watched_files[i].fd);
+	for (int i = 0; i < watched_files_count; i++)
 		free(watched_files[i].path);
-	}
 	free(watched_files);
 	watched_files = NULL;
 	watched_files_count = 0;
@@ -230,14 +211,11 @@ static void track_path(const char *path) {
 	if (file->path == NULL)
 		return;
 
-	file->fd = -1;
 	file->seen = false;
 	file->exists = false;
 	refresh_file_state(file);
 	watched_files_count++;
 }
-
-#if defined(CONFIG_WATCH_INOTIFY)
 
 #define CONFIG_WATCH_EVENTS                                                    \
 	(IN_CREATE | IN_CLOSE_WRITE | IN_ATTRIB | IN_MOVED_FROM | IN_MOVED_TO |    \
@@ -396,95 +374,6 @@ static void backend_sync(void) {
 		}
 	}
 }
-
-#elif defined(CONFIG_WATCH_KQUEUE)
-
-static int kqueue_fd = -1;
-static struct wl_event_source *kqueue_source = NULL;
-
-static void add_file_watch(WatchedFile *file) {
-	struct kevent change;
-
-	file->fd = open(file->path, O_RDONLY | O_CLOEXEC);
-	if (file->fd < 0)
-		return;
-
-	EV_SET(&change, (uintptr_t)file->fd, EVFILT_VNODE, EV_ADD | EV_CLEAR,
-		   NOTE_DELETE | NOTE_WRITE | NOTE_EXTEND | NOTE_ATTRIB | NOTE_RENAME |
-			   NOTE_REVOKE,
-		   0, NULL);
-	if (kevent(kqueue_fd, &change, 1, NULL, 0, NULL) < 0) {
-		close(file->fd);
-		file->fd = -1;
-	}
-}
-
-static int on_kqueue_event(int fd, uint32_t mask, void *data) {
-	struct kevent events[8];
-	struct timespec timeout = {0, 0};
-	bool pending = false;
-
-	for (;;) {
-		int count = kevent(fd, NULL, 0, events, 8, &timeout);
-		if (count < 0) {
-			if (errno == EINTR)
-				continue;
-			break;
-		}
-		if (count == 0)
-			break;
-		pending = true;
-	}
-
-	if (pending)
-		schedule_check();
-	return 0;
-}
-
-static bool backend_init(struct wl_event_loop *loop) {
-	kqueue_fd = kqueue();
-	if (kqueue_fd < 0)
-		return false;
-
-	kqueue_source = wl_event_loop_add_fd(loop, kqueue_fd, WL_EVENT_READABLE,
-										 on_kqueue_event, NULL);
-	if (kqueue_source == NULL) {
-		close(kqueue_fd);
-		kqueue_fd = -1;
-		return false;
-	}
-
-	return true;
-}
-
-static void backend_destroy(void) {
-	if (kqueue_source != NULL) {
-		wl_event_source_remove(kqueue_source);
-		kqueue_source = NULL;
-	}
-	if (kqueue_fd >= 0) {
-		close(kqueue_fd);
-		kqueue_fd = -1;
-	}
-}
-
-static void backend_sync(void) {
-	if (kqueue_fd < 0)
-		return;
-
-	for (int i = 0; i < watched_files_count; i++)
-		add_file_watch(&watched_files[i]);
-}
-
-#else
-
-static bool backend_init(struct wl_event_loop *loop) { return false; }
-
-static void backend_destroy(void) {}
-
-static void backend_sync(void) {}
-
-#endif
 
 static int on_watch_timer(void *data) {
 

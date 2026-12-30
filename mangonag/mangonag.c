@@ -1,8 +1,4 @@
-#if defined(__linux__)
 #define _GNU_SOURCE
-#elif !defined(_POSIX_C_SOURCE)
-#define _POSIX_C_SOURCE 200809L
-#endif
 
 #include <cairo/cairo.h>
 #include <errno.h>
@@ -248,25 +244,7 @@ static const struct wl_output_listener output_listener = {
 };
 
 static int nag_create_shm_fd(void) {
-#if defined(__linux__)
 	return memfd_create(NAG_NAMESPACE, MFD_CLOEXEC);
-#else
-	char name[64];
-
-	for (unsigned int attempt = 0; attempt < 16; attempt++) {
-		snprintf(name, sizeof(name), "/" NAG_NAMESPACE "-%ld-%u",
-				 (long)getpid(), attempt);
-		int fd =
-			shm_open(name, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-		if (fd >= 0) {
-			shm_unlink(name);
-			return fd;
-		}
-		if (errno != EEXIST)
-			break;
-	}
-	return -1;
-#endif
 }
 
 static struct nag_buffer *nag_buffer_create(int width, int height) {

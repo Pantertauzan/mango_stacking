@@ -60,8 +60,6 @@ endif
 
 # define compilation args
 c_args = [
-  '-g',
-  '-O2',
   '-U_FORTIFY_SOURCE',
   '-Wno-unused-function',
   '-Wno-unused-parameter',
@@ -165,8 +163,6 @@ executable('mmsg',
   install: true,
 
   c_args: [
-    '-g',
-    '-O2',
     '-U_FORTIFY_SOURCE',
     '-Wno-unused-function',
     '-Wno-unused-parameter',
@@ -218,8 +214,6 @@ executable('mangonag',
   install: true,
 
   c_args: [
-    '-g',
-    '-O2',
     '-U_FORTIFY_SOURCE',
     '-Wno-unused-function',
     '-Wno-unused-parameter',
