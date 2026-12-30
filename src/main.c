@@ -998,13 +998,26 @@ void setup(void) {
 	config_error_nag_init();
 }
 
+#ifndef MANGO_SRC_DIR
+#define MANGO_SRC_DIR ""
+#endif
+
 int32_t main(int32_t argc, char *argv[]) {
 	char *startup_cmd = NULL;
 	int32_t c;
 	int readiness_fd = 0;
 	bool check_config = false;
 
-	while ((c = getopt(argc, argv, "s:c:r:hdvp")) != -1) {
+	if (argc >= 2 && strcmp(argv[1], "--update") == 0) {
+		if (MANGO_SRC_DIR[0] != '\0')
+			setenv("MANGO_STACKING_SRC", MANGO_SRC_DIR, 0);
+		argv[1] = "mango_stacking-update";
+		execvp("mango_stacking-update", argv + 1);
+		perror("mango_stacking-update");
+		return EXIT_FAILURE;
+	}
+
+	while ((c = getopt(argc, argv, "s:c:r:hdvpu")) != -1) {
 		if (c == 's') {
 			startup_cmd = optarg;
 		} else if (c == 'd') {
@@ -1012,6 +1025,13 @@ int32_t main(int32_t argc, char *argv[]) {
 		} else if (c == 'v') {
 			printf("mango_stacking " VERSION "\n");
 			return EXIT_SUCCESS;
+		} else if (c == 'u') {
+			if (MANGO_SRC_DIR[0] != '\0')
+				setenv("MANGO_STACKING_SRC", MANGO_SRC_DIR, 0);
+			execvp("mango_stacking-update",
+				   (char *[]){"mango_stacking-update", NULL});
+			perror("mango_stacking-update");
+			return EXIT_FAILURE;
 		} else if (c == 'c') {
 			snprintf(server.cli_config_path, sizeof(server.cli_config_path),
 					 "%s", optarg);
@@ -1041,13 +1061,21 @@ int32_t main(int32_t argc, char *argv[]) {
 		die("XDG_RUNTIME_DIR must be set");
 	setup();
 	run(startup_cmd, readiness_fd);
+	bool do_restart = server.restart_requested;
 	cleanup();
+	if (do_restart) {
+		execv("/usr/local/bin/mango_stacking", argv);
+		execvp("mango_stacking", argv);
+		perror("restart exec failed");
+		return EXIT_FAILURE;
+	}
 	return EXIT_SUCCESS;
 usage:
 	printf("Usage: mango_stacking [OPTIONS]\n"
 		   "\n"
 		   "Options:\n"
 		   "  -v             Show mango_stacking version\n"
+		   "  -u, --update   Pull updates from GitHub, rebuild, install, and restart\n"
 		   "  -d             Enable debug log\n"
 		   "  -c <file>      Use custom configuration file\n"
 		   "  -s <command>   Execute startup command\n"

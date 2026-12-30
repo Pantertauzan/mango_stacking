@@ -3195,7 +3195,7 @@ void client_focus(Client *c, FocusOpts opts) {
 	}
 
 	if (c && client_surface(c) == old_keyboard_focus_surface &&
-		server.selected_monitor && server.selected_monitor->sel) {
+		server.selected_monitor == c->mon && server.selected_monitor->sel == c) {
 		client_ensure_constraint(c);
 		return;
 	}
@@ -3556,8 +3556,8 @@ void client_set_monitor(Client *c, Monitor *m, uint32_t newtags, bool focus) {
 	if (m) {
 		/* Make sure window actually overlaps with the monitor */
 		reset_foreign_tolevel(c, oldmon, m);
-		resize(c, c->geom, (ResizeOpts){.interact = 0});
 		client_reset_mon_tags(c, m, newtags);
+		resize(c, c->geom, (ResizeOpts){.interact = 0});
 		check_match_tag_floating_rule(c, m);
 		tag_ratio_state_seed_client(c);
 		client_set_floating(c, c->isfloating, false);
@@ -3566,6 +3566,10 @@ void client_set_monitor(Client *c, Monitor *m, uint32_t newtags, bool focus) {
 	}
 
 	if (focus) {
+		if (m) {
+			m->sel = c;
+			set_selected_monitor(m);
+		}
 		client_focus(c, (FocusOpts){.lift = true});
 	}
 }
@@ -4352,6 +4356,7 @@ bool client_jump_to_monitor(Client *c, Monitor *m, int32_t dir) {
 
 	arrange(old_mon, false, false);
 	arrange(m, false, false);
+	client_focus(c, (FocusOpts){.lift = true});
 	return true;
 }
 

@@ -7,7 +7,7 @@
 Built on top of upstream MangoWM (`wlroots 0.20` + `scenefx`, XWayland enabled), tailored for **Linux / Arch-based distros**:
 
 - **`stacking` layout & mouse edge snapping** — floating/cascaded windows by default, with Windows 11-style left/right/top edge snap preview and drag-away size restore.
-- **Windows 11 arrow-key snapping (`snap_window`)** — snap floating/stacking windows to halves, quarters, maximize, restore, minimize, or across monitors; automatically falls back to `exchange_client` (swap) when tiled.
+- **Windows 11 arrow-key snapping (`snap_window`)** — snap floating/stacking windows to halves, quarters, maximize, restore, or across monitors (no hidden minimize on `Down`); automatically falls back to `exchange_client` (swap) when tiled.
 - **Server-side titlebars (SSD)** — Cairo/Pango header bars with Minimize, Maximize/Restore, and Close buttons, active/inactive colors, hover states, Motif hint respect + XWayland Y-offset alignment, and optional auto-hide when tiled.
 - **Dual middle-click scrolling** — Windows-style wheel autoscroll (`wheel`) with Cairo anchor indicator and refresh-rate independent timer, alongside MangoWM's native `hold` mode.
 - **Quickshell live JSON IPC** — NDJSON event & command socket at `$XDG_RUNTIME_DIR/mango-qs.sock` (`MANGO_QS_SOCKET`), plus `wlr-layer-shell`, `wlr-foreign-toplevel-management`, `ext-session-lock`, and screencopy protocols.
@@ -34,6 +34,18 @@ cd mango_stacking
 
 > Note: `ninja install` also places `mmsg`, `mangonag`, `mango-portals.conf`, and `mango-session.target` under `/usr/local`, which does not overwrite `/usr` files from stock `mangowm` but will take precedence over `/usr/bin/{mmsg,mangonag}` if `/usr/local/bin` precedes `/usr/bin` in `PATH`.
 
+### Updating
+
+Pull the latest commits from GitHub, rebuild the release binary, install, and automatically restart the running session:
+
+```bash
+mango_stacking --update
+# or: mango_stacking -u
+# or: mango_stacking-update [--force] [--no-restart]
+```
+
+*(Note: restarting a Wayland compositor closes open Wayland client windows because wlroots cannot hot-swap underneath live clients. Override the source checkout path with `MANGO_STACKING_SRC=/path/to/repo` if needed.)*
+
 ### Nested Wayland test (without installing)
 
 ```bash
@@ -55,7 +67,7 @@ Default path: `~/.config/mango_conf/config.conf` (`$XDG_CONFIG_HOME/mango_conf/c
 # --- Stacking Layout & Mouse Edge Snapping ---
 # Default layout for tags without a tag_rule override
 default_layout=stacking
-# Optional layout cycle list including stacking
+# Optional layout cycle list including stacking (switch_layout applies to all tags on all monitors)
 circle_layout=grid,scroller,tile,stacking
 # Drag floating/stacking window to left/right/top edge to snap (0 = off, 1 = on)
 edge_snap_enable=1
@@ -101,7 +113,7 @@ qs_ipc_enable=1
 
 | Current State | `Left` | `Right` | `Up` | `Down` |
 | --- | --- | --- | --- | --- |
-| Normal / Floating | Left half | Right half | Maximize | Minimize |
+| Normal / Floating | Left half | Right half | Maximize | Stay visible (no minimize) |
 | Maximized | Left half | Right half | Maximize | Restore |
 | Left half | Move to left monitor (right half) | Restore | Top-left quarter | Bottom-left quarter |
 | Right half | Restore | Move to right monitor (left half) | Top-right quarter | Bottom-right quarter |

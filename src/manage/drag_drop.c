@@ -695,8 +695,6 @@ EdgeSnapZone edge_snap_next_zone(EdgeSnapZone cur, int32_t dir,
 			return EDGE_SNAP_BOTTOM_RIGHT;
 		if (cur == EDGE_SNAP_BOTTOM_LEFT || cur == EDGE_SNAP_BOTTOM_RIGHT)
 			return EDGE_SNAP_NONE;
-		if (want_minimize)
-			*want_minimize = true;
 		return EDGE_SNAP_NONE;
 	default:
 		return cur;

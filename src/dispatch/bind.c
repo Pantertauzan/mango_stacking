@@ -254,11 +254,13 @@ int32_t snap_window(const Arg *arg) {
 	}
 
 	Monitor *m = c->mon;
+	bool moved_monitor = false;
 	if (want_cross_monitor) {
 		Monitor *tm = monitor_from_direction(arg->i);
 		if (tm && tm != m && tm->wlr_output->enabled) {
 			client_set_monitor(c, tm, tm->tagset[tm->seltags], true);
 			m = tm;
+			moved_monitor = true;
 			next = (arg->i == LEFT) ? EDGE_SNAP_RIGHT : EDGE_SNAP_LEFT;
 		}
 	}
@@ -312,8 +314,12 @@ int32_t snap_window(const Arg *arg) {
 		resize(c, box, (ResizeOpts){.interact = 0});
 	}
 
-	if (config.warpcursor)
+	if (moved_monitor) {
+		client_focus(c, (FocusOpts){.lift = true});
 		pointer_warp_to_client(c);
+	} else if (config.warpcursor) {
+		pointer_warp_to_client(c);
+	}
 	return 0;
 }
 
@@ -905,6 +911,13 @@ int32_t move_window(const Arg *arg) {
 }
 
 int32_t quit(const Arg *arg) {
+	server.restart_requested = false;
+	wl_display_terminate(server.display);
+	return 0;
+}
+
+int32_t restart(const Arg *arg) {
+	server.restart_requested = true;
 	wl_display_terminate(server.display);
 	return 0;
 }
@@ -1573,23 +1586,20 @@ int32_t switch_layout(const Arg *arg) {
 
 	int32_t jk, ji;
 	char *target_layout_name = NULL;
+	const Layout *target_layout = NULL;
 	uint32_t len;
 
 	if (!server.selected_monitor)
 		return 0;
 
 	uint32_t tag = get_mon_curtag(server.selected_monitor);
+	const char *cur_name =
+		server.selected_monitor->pertag->ltidxs[tag]->name;
 
 	if (config.circle_layout_count != 0) {
 		for (jk = 0; jk < config.circle_layout_count; jk++) {
-
-			len = MANGO_MAX(
-				strlen(config.circle_layout[jk]),
-				strlen(server.selected_monitor->pertag->ltidxs[tag]->name));
-
-			if (strncmp(config.circle_layout[jk],
-						server.selected_monitor->pertag->ltidxs[tag]->name,
-						len) == 0) {
+			len = MANGO_MAX(strlen(config.circle_layout[jk]), strlen(cur_name));
+			if (strncmp(config.circle_layout[jk], cur_name, len) == 0) {
 				target_layout_name = jk == config.circle_layout_count - 1
 										 ? config.circle_layout[0]
 										 : config.circle_layout[jk + 1];
@@ -1597,38 +1607,40 @@ int32_t switch_layout(const Arg *arg) {
 			}
 		}
 
-		if (!target_layout_name) {
+		if (!target_layout_name)
 			target_layout_name = config.circle_layout[0];
-		}
 
 		for (ji = 0; ji < LENGTH(layouts); ji++) {
 			len =
 				MANGO_MAX(strlen(layouts[ji].name), strlen(target_layout_name));
 			if (strncmp(layouts[ji].name, target_layout_name, len) == 0) {
-				server.selected_monitor->pertag->ltidxs[tag] = &layouts[ji];
-
+				target_layout = &layouts[ji];
 				break;
 			}
 		}
-		clear_visible_fullscreen_and_maximize_screen_state(
-			server.selected_monitor);
-		arrange(server.selected_monitor, false, false);
-		printstatus(IPC_WATCH_ARRANGGE);
-		return 0;
-	}
-
-	for (jk = 0; jk < LENGTH(layouts); jk++) {
-		if (strcmp(layouts[jk].name,
-				   server.selected_monitor->pertag->ltidxs[tag]->name) == 0) {
-			server.selected_monitor->pertag->ltidxs[tag] =
-				jk == LENGTH(layouts) - 1 ? &layouts[0] : &layouts[jk + 1];
-			clear_visible_fullscreen_and_maximize_screen_state(
-				server.selected_monitor);
-			arrange(server.selected_monitor, false, false);
-			printstatus(IPC_WATCH_ARRANGGE);
-			return 0;
+	} else {
+		for (jk = 0; jk < LENGTH(layouts); jk++) {
+			if (strcmp(layouts[jk].name, cur_name) == 0) {
+				target_layout = jk == LENGTH(layouts) - 1 ? &layouts[0]
+														  : &layouts[jk + 1];
+				break;
+			}
 		}
 	}
+
+	if (!target_layout)
+		return 0;
+
+	Monitor *m = NULL;
+	wl_list_for_each(m, &server.monitors, link) {
+		if (!m->wlr_output->enabled)
+			continue;
+		for (uint32_t t = 0; t <= (uint32_t)config.tag_num; t++)
+			m->pertag->ltidxs[t] = target_layout;
+		clear_visible_fullscreen_and_maximize_screen_state(m);
+		arrange(m, false, false);
+	}
+	printstatus(IPC_WATCH_ARRANGGE);
 	return 0;
 }
 

@@ -895,6 +895,8 @@ FuncType parse_func_name(char *func_name, Arg *arg, char *arg_value,
 		(*arg).ui = parse_tag_mask(arg_value2);
 	} else if (strcmp(func_name, "quit") == 0) {
 		func = quit;
+	} else if (strcmp(func_name, "restart") == 0) {
+		func = restart;
 	} else if (strcmp(func_name, "create_virtual_output") == 0) {
 		func = create_virtual_output;
 		if (arg_value && arg_value[0] != '\0') {

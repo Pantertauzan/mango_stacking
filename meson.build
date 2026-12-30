@@ -68,6 +68,7 @@ c_args = [
   '-D_POSIX_C_SOURCE=200809L',
   '-DVERSION="@0@"'.format(version_with_hash),
   '-DSYSCONFDIR="@0@"'.format('/etc'),
+  '-DMANGO_SRC_DIR="@0@"'.format(meson.project_source_root()),
 ]
 
 if libscenefx_dep.found()
@@ -226,6 +227,10 @@ mandir = get_option('mandir')
 desktop_install_dir = join_paths(prefix, 'share/wayland-sessions')
 portal_install_dir = join_paths(prefix, 'share/xdg-desktop-portal')
 install_data('assets/mango_stacking.desktop', install_dir : desktop_install_dir)
+install_data('update.sh',
+  rename : 'mango_stacking-update',
+  install_dir : join_paths(prefix, 'bin'),
+  install_mode : 'rwxr-xr-x')
 install_data('assets/mango-portals.conf', install_dir : portal_install_dir)
 install_data('assets/config.conf', install_dir : join_paths(sysconfdir, 'mango_conf'))
 install_data('assets/config.toml', install_dir : join_paths(sysconfdir, 'mango_conf'))

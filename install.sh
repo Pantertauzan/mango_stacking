@@ -19,21 +19,18 @@ sudo pacman -S --needed --noconfirm \
 	wlroots0.20 scenefx xorg-xwayland libxcb xcb-util-wm \
 	cairo pango cjson libxkbcommon libinput pixman pcre2 libdrm
 
-TMPDIR_CLONE=""
-cleanup() {
-	if [ -n "$TMPDIR_CLONE" ] && [ -d "$TMPDIR_CLONE" ]; then
-		rm -rf "$TMPDIR_CLONE"
-	fi
-}
-trap cleanup EXIT
-
-if [ -f "meson.build" ] && grep -q "project('mango_stacking'" meson.build; then
+REPO_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/mango_stacking/repo"
+if [ -f "meson.build" ] && [ -d ".git" ] && grep -q "project('mango_stacking'" meson.build; then
 	SRC_DIR="$PWD"
+elif [ -d "$REPO_DIR/.git" ]; then
+	echo "==> Updating existing checkout at $REPO_DIR..."
+	git -C "$REPO_DIR" pull --ff-only origin main
+	SRC_DIR="$REPO_DIR"
 else
-	TMPDIR_CLONE="$(mktemp -d)"
-	echo "==> Cloning mango_stacking..."
-	git clone --depth 1 "$REPO_URL" "$TMPDIR_CLONE/mango_stacking"
-	SRC_DIR="$TMPDIR_CLONE/mango_stacking"
+	mkdir -p "$(dirname "$REPO_DIR")"
+	echo "==> Cloning mango_stacking into $REPO_DIR..."
+	git clone --depth 1 "$REPO_URL" "$REPO_DIR"
+	SRC_DIR="$REPO_DIR"
 fi
 
 BUILD_DIR="$SRC_DIR/build-release"
