@@ -409,6 +409,8 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
 		config->edge_snap_enable = atoi(value);
 	} else if (strcmp(key, "edge_snap_threshold") == 0) {
 		config->edge_snap_threshold = atoi(value);
+	} else if (strcmp(key, "remember_window_position") == 0) {
+		config->remember_window_position = atoi(value);
 	} else if (strcmp(key, "titlebar_enable") == 0) {
 		config->titlebar_enable = atoi(value);
 	} else if (strcmp(key, "titlebar_height") == 0) {
@@ -2749,6 +2751,7 @@ void set_value_default() {
 	snprintf(config.default_layout, sizeof(config.default_layout), "tile");
 	config.edge_snap_enable = 1;
 	config.edge_snap_threshold = 8;
+	config.remember_window_position = 1;
 	config.titlebar_enable = 1;
 	config.titlebar_height = 32;
 	config.titlebar_hide_when_tiled = 1;
@@ -3148,6 +3151,8 @@ void override_config(void) {
 	config.snap_distance = CLAMP_INT(config.snap_distance, 0, 99999);
 	config.edge_snap_enable = CLAMP_INT(config.edge_snap_enable, 0, 1);
 	config.edge_snap_threshold = CLAMP_INT(config.edge_snap_threshold, 1, 200);
+	config.remember_window_position =
+		CLAMP_INT(config.remember_window_position, 0, 1);
 	config.titlebar_enable = CLAMP_INT(config.titlebar_enable, 0, 1);
 	config.titlebar_height = CLAMP_INT(config.titlebar_height, 16, 128);
 	config.titlebar_hide_when_tiled =

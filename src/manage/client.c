@@ -24,6 +24,7 @@
 #include "mango/manage/misc.h"
 #include "mango/manage/monitor.h"
 #include "mango/manage/tab.h"
+#include "mango/manage/winpos.h"
 #include "mango/manage/xwayland_primary.h"
 #include "mango/overview/overview.h"
 #include "mango/switcher/switcher.h"
@@ -1756,6 +1757,8 @@ void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
 	Client *parent = NULL;
 	Monitor *fs_mon = NULL;
 	bool rule_set_mon = false;
+	bool rule_set_pos = false;
+	bool rule_set_size = false;
 
 	if (!c)
 		return;
@@ -1834,10 +1837,12 @@ void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
 
 		if (r->width > 0 || r->height > 0) {
 			c->iscustomsize = 1;
+			rule_set_size = true;
 		}
 
 		if (r->offsetx || r->offsety) {
 			c->iscustompos = 1;
+			rule_set_pos = true;
 			c->float_geom = c->geom = client_center_geometry(
 				c, mon, c->float_geom, r->offsetx, r->offsety);
 		}
@@ -1866,6 +1871,8 @@ void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
 
 	if (mon)
 		set_size_per(mon, c, false);
+
+	winpos_restore(c, &mon, rule_set_mon, rule_set_pos, rule_set_size, newtags);
 
 	// if no geom rule hit and is normal winodw, use the center pos and record
 	// the hit size
@@ -2738,6 +2745,7 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 	bool wsov_active_workspace_emptied =
 		unmapped_mon && unmapped_mon->is_ws_overview &&
 		workspace_overview_active_workspace_will_empty(c);
+	winpos_record(c, true);
 	c->iskilling = 1;
 	client_drag_card_cancel(c);
 	switcher_remove_client(c);

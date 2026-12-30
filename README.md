@@ -6,7 +6,7 @@
 
 Built on top of upstream MangoWM (`wlroots 0.20` + `scenefx`, XWayland enabled), tailored for **Linux / Arch-based distros**:
 
-- **`stacking` layout & mouse edge snapping** — floating/cascaded windows by default, with Windows 11-style left/right/top edge snap preview and drag-away size restore.
+- **`stacking` layout & mouse edge snapping** — floating/cascaded windows by default, persistent per-app window position/size memory across close/reopen and restarts, and Windows 11-style left/right/top edge snap preview with drag-away size restore.
 - **Windows 11 arrow-key snapping (`snap_window`)** — snap floating/stacking windows to halves, quarters, maximize, restore, or across monitors (no hidden minimize on `Down`); automatically falls back to `exchange_client` (swap) when tiled.
 - **Server-side titlebars (SSD)** — Cairo/Pango header bars with Minimize, Maximize/Restore, and Close buttons, active/inactive colors, hover states, Motif hint respect + XWayland Y-offset alignment, and optional auto-hide when tiled.
 - **Dual middle-click scrolling** — Windows-style wheel autoscroll (`wheel`) with Cairo anchor indicator and refresh-rate independent timer, alongside MangoWM's native `hold` mode.
@@ -73,6 +73,9 @@ circle_layout=grid,scroller,tile,stacking
 edge_snap_enable=1
 # Distance in pixels from the monitor work-area edge to trigger snap preview
 edge_snap_threshold=8
+# Remember last floating/stacking window position & size per app_id across reopens/restarts (0 = off, 1 = on)
+# Stored in $XDG_STATE_HOME/mango_stacking/window_positions.json
+remember_window_position=1
 
 # --- Windows 11 Arrow-Key Window Snapping ---
 # In stacking/floating: snaps to halves, quarters, maximize, restore, minimize, or next monitor.

@@ -17,6 +17,7 @@ Technical reference for AI agents and UI authors (e.g. Quickshell QML) building 
 | `XDG_CURRENT_DESKTOP` | `mango` (preserves Arch `xdg-desktop-portal` via `mango-portals.conf`) |
 | User config | `$XDG_CONFIG_HOME/mango_conf/config.conf` (fallback `~/.config/mango_conf/config.conf`; also `.toml`) |
 | System fallback config | `/etc/mango_conf/config.conf` (or `.toml`) |
+| Window position state | `$XDG_STATE_HOME/mango_stacking/window_positions.json` (fallback `~/.local/state/mango_stacking/window_positions.json`) |
 | Never touched | `~/.config/mango/` |
 | Quickshell live socket | `$MANGO_QS_SOCKET` (default `$XDG_RUNTIME_DIR/mango-qs.sock`; falls back to `mango-qs-<pid>.sock` if another compositor owns the default) |
 | `mmsg` socket | `$MANGO_INSTANCE_SIGNATURE` (`$XDG_RUNTIME_DIR/mango-<pid>.sock`) |
@@ -103,6 +104,7 @@ default_layout=stacking      # any layout name from layouts[]
 circle_layout=grid,scroller,tile,stacking
 edge_snap_enable=1           # 0 | 1
 edge_snap_threshold=8        # px (1..200)
+remember_window_position=1   # 0 | 1 (per app_id, persisted in window_positions.json)
 
 # Server-side titlebars (SSD)
 titlebar_enable=1            # 0 | 1

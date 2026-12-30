@@ -431,6 +431,7 @@ typedef struct {
 	char default_layout[32];
 	int32_t edge_snap_enable;
 	int32_t edge_snap_threshold;
+	int32_t remember_window_position;
 	int32_t titlebar_enable;
 	int32_t titlebar_height;
 	int32_t titlebar_hide_when_tiled;

@@ -28,6 +28,7 @@
 #include "mango/layout/arrange.h"
 #include "mango/manage/misc.h"
 #include "mango/manage/monitor.h"
+#include "mango/manage/winpos.h"
 #include "wlr/util/box.h"
 #include <fcntl.h>
 #include <getopt.h>
@@ -249,6 +250,7 @@ void cleanup(void) {
 	unset_activation_env();
 
 	autoscroll_finish();
+	winpos_save_all_and_cleanup();
 	ipc_cleanup();
 	config_watcher_destroy();
 	config_error_nag_destroy();
@@ -525,6 +527,7 @@ void setup(void) {
 	setenv("_JAVA_AWT_WM_NONREPARENTING", "1", 1);
 
 	parse_config();
+	winpos_load();
 	if (server.cli_debug_log) {
 		config.log_level = WLR_DEBUG;
 	}
