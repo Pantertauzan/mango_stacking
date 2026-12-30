@@ -115,8 +115,8 @@ titlebar_fg_active=0xcdd6f4ff
 titlebar_fg_inactive=0x6c7086ff
 
 # Per-app CSD / hide WM titlebar (for Electron/Chrome/Discord apps with own titlebars)
-# window_rule=allow_csd:1,appid:^chromium$
-# window_rule=allow_csd:1,appid:^discord$
+# window_rule=allow_csd:1,app_id:^chromium$
+# window_rule=allow_csd:1,app_id:^discord$
 
 # Border colors (relevant default distinction!)
 # focus_color default:            0xc66b25ff (orange — used when tiled or normal floating)
@@ -133,7 +133,7 @@ autoscroll_threshold_ms=180  # ms (0..1000)
 
 ## 6. Known Behaviors & Gotchas for Integrators
 
-- **CSD vs SSD detection:** XWayland windows honor `_MOTIF_WM_HINTS` automatically. Wayland apps that draw their own titlebars (Electron, Chrome, Discord) currently need `window_rule=allow_csd:1,appid:<regex>` because `handle_xdg_decoration_mode_request()` forces `SERVER_SIDE` whenever `allow_csd` is `0`.
+- **CSD vs SSD detection:** XWayland windows honor `_MOTIF_WM_HINTS` automatically. Wayland apps that draw their own titlebars (Electron, Chrome, Discord) currently need `window_rule=allow_csd:1,app_id:<regex>` because `handle_xdg_decoration_mode_request()` forces `SERVER_SIDE` whenever `allow_csd` is `0`.
 - **Single window in `stacking` mode:** Opens floating at `2/3` of the work area (not auto-maximized). Maximizing sets `ismaximizescreen=1`, which switches border color to `maximized_screen_color` (green by default) and switches the titlebar maximize button to the two-square restore icon (`⧉`).
 - **Minimized windows & taskbars:** `set_minimized()` sets `tags=0` and `minimized=true` in `get_state`; call `{"cmd":"focus_window","id":<id>}` over `mango-qs.sock` (or `wlr-foreign-toplevel` `unset_minimized`/`activate`) to restore from a taskbar/dock.
 - **Hot-reload:** Editing any sourced file under `~/.config/mango_conf/` triggers `inotify` reload automatically; `titlebar_*`, `autoscroll_*`, `edge_snap_*`, and `qs_ipc_enable` reapply live.

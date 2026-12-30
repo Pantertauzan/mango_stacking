@@ -49,9 +49,15 @@ fi
 OLD_HEAD="$(git -C "$SRC_DIR" rev-parse HEAD)"
 git -C "$SRC_DIR" pull --ff-only origin main
 NEW_HEAD="$(git -C "$SRC_DIR" rev-parse HEAD)"
+NEW_SHORT="$(git -C "$SRC_DIR" rev-parse --short HEAD)"
 
-if [ "$OLD_HEAD" = "$NEW_HEAD" ] && [ "$FORCE" -eq 0 ]; then
-	echo "==> Already up to date ($(git -C "$SRC_DIR" rev-parse --short HEAD))."
+INSTALLED_HASH=""
+if command -v mango_stacking >/dev/null 2>&1; then
+	INSTALLED_HASH="$(mango_stacking -v 2>/dev/null | sed -n 's/.*(\([^)]*\)).*/\1/p' || true)"
+fi
+
+if [ "$OLD_HEAD" = "$NEW_HEAD" ] && [ "$INSTALLED_HASH" = "$NEW_SHORT" ] && [ "$FORCE" -eq 0 ]; then
+	echo "==> Already up to date ($NEW_SHORT)."
 	exit 0
 fi
 
@@ -72,7 +78,7 @@ sudo install -d /usr/share/wayland-sessions
 sudo ln -sf /usr/local/share/wayland-sessions/mango_stacking.desktop \
 	/usr/share/wayland-sessions/mango_stacking.desktop
 
-echo "==> Updated $(git -C "$SRC_DIR" rev-parse --short "$OLD_HEAD") -> $(git -C "$SRC_DIR" rev-parse --short "$NEW_HEAD")"
+echo "==> Updated ${INSTALLED_HASH:-unknown} -> $NEW_SHORT"
 
 if [ "$NO_RESTART" -eq 0 ] && [ -n "${MANGO_INSTANCE_SIGNATURE:-}" ] && command -v mmsg >/dev/null 2>&1; then
 	echo "==> Restarting running mango_stacking session..."
