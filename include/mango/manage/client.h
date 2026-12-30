@@ -383,6 +383,7 @@ bool client_request_minimize(Client *c, void *data);
 bool client_request_maximize(Client *c, void *data);
 void client_set_size_bound(Client *c);
 bool check_hit_no_border(Client *c);
+bool client_is_single_visible(const Client *c);
 Client *client_find_terminal(Client *w);
 Client *get_client_by_id_or_title(const char *arg_id, const char *arg_title);
 

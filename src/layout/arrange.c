@@ -1423,6 +1423,15 @@ void stacking(Monitor *m) {
 		client_sync_tiled_hint(c);
 		resize(c, c->geom, (ResizeOpts){.interact = 0});
 	}
+
+	if (config.no_border_when_single || config.no_radius_when_single) {
+		wl_list_for_each(c, &server.clients, link) {
+			if (!ISNORMAL(c) || !VISIBLEON(c, m) || !c->isfloating ||
+				c->isfullscreen || c == server.grab_client)
+				continue;
+			resize(c, c->geom, (ResizeOpts){.interact = 0});
+		}
+	}
 }
 
 Layout overviewlayout = {"󰃇", overview, "overview"};

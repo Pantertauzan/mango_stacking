@@ -980,6 +980,21 @@ void client_set_size_bound(Client *c) {
 	}
 }
 
+bool client_is_single_visible(const Client *c) {
+	if (!c || !c->mon || c->mon->isoverview)
+		return false;
+	int visible = 0;
+	Client *other;
+	wl_list_for_each(other, &server.clients, link) {
+		if (ISNORMAL(other) && VISIBLEON(other, c->mon)) {
+			visible++;
+			if (visible > 1)
+				return false;
+		}
+	}
+	return visible == 1;
+}
+
 bool check_hit_no_border(Client *c) {
 	bool hit_no_border = false;
 
@@ -1000,7 +1015,7 @@ bool check_hit_no_border(Client *c) {
 
 	if (config.no_border_when_single && c && c->mon &&
 		((ISSCROLLTILED(c) && c->mon->visible_fake_tiling_clients == 1) ||
-		 c->mon->visible_clients == 1)) {
+		 client_is_single_visible(c))) {
 		hit_no_border = true;
 	}
 
@@ -3867,17 +3882,10 @@ static void maximize_screen_gaps(Client *c, int32_t *gappoh, int32_t *gappov) {
 	}
 	uint32_t cur_tag = get_mon_curtag(c->mon);
 	const Layout *lt = c->mon->pertag ? c->mon->pertag->ltidxs[cur_tag] : NULL;
-	if (config.smartgaps && lt && lt->id == STACKING) {
-		int visible = 0;
-		Client *other;
-		wl_list_for_each(other, &server.clients, link) {
-			if (ISNORMAL(other) && VISIBLEON(other, c->mon))
-				visible++;
-		}
-		if (visible <= 1) {
-			*gappoh = 0;
-			*gappov = 0;
-		}
+	if (config.smartgaps && lt && lt->id == STACKING &&
+		client_is_single_visible(c)) {
+		*gappoh = 0;
+		*gappov = 0;
 	}
 }
 

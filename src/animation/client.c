@@ -225,7 +225,8 @@ static bool client_no_radius_active(const Client *c) {
 		return false;
 
 	if (c->no_radius || c->isfullscreen ||
-		(config.no_radius_when_single && c->mon->visible_tiling_clients == 1))
+		(config.no_radius_when_single &&
+		 (c->mon->visible_tiling_clients == 1 || client_is_single_visible(c))))
 		return true;
 
 	return config.monocle_no_radius && ISFAKETILED(c) && !c->mon->isoverview &&
@@ -682,15 +683,16 @@ void client_draw_dim(Client *c, struct ivec2 clip_box) {
 	int32_t dim_width = 0;
 	int32_t dim_height = 0;
 
+	int32_t th = client_titlebar_height(c);
 	if (client_is_ignore_output_clip(c)) {
 		dim_width = c->animation.current.width - 2 * (int32_t)c->bw;
-		dim_height = c->animation.current.height - 2 * (int32_t)c->bw;
+		dim_height = c->animation.current.height - 2 * (int32_t)c->bw - th;
 	} else {
 		dim_x = clip_box.x;
 		dim_y = clip_box.y;
 		dim_width = c->animation.current.width - 2 * (int32_t)c->bw -
 					clip_box.width - clip_box.x;
-		dim_height = c->animation.current.height - 2 * (int32_t)c->bw -
+		dim_height = c->animation.current.height - 2 * (int32_t)c->bw - th -
 					 clip_box.height - clip_box.y;
 	}
 

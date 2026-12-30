@@ -24,6 +24,7 @@
 #include "mango/manage/misc.h"
 #include "mango/manage/monitor.h"
 #include "mango/manage/tab.h"
+#include "mango/manage/winpos.h"
 #include "mango/overview/overview.h"
 #include "mango/workspace_overview/workspace_overview.h"
 #include <fcntl.h>
@@ -262,6 +263,11 @@ int32_t snap_window(const Arg *arg) {
 			m = tm;
 			moved_monitor = true;
 			next = (arg->i == LEFT) ? EDGE_SNAP_RIGHT : EDGE_SNAP_LEFT;
+			if (c->has_pre_snap_geom && c->pre_snap_geom.width > 0 &&
+				c->pre_snap_geom.height > 0) {
+				c->pre_snap_geom =
+					client_center_geometry(c, tm, c->pre_snap_geom, 0, 0);
+			}
 		}
 	}
 
@@ -282,7 +288,7 @@ int32_t snap_window(const Arg *arg) {
 		struct wlr_box restored;
 		if (c->has_pre_snap_geom && c->pre_snap_geom.width > 0 &&
 			c->pre_snap_geom.height > 0) {
-			restored = c->pre_snap_geom;
+			restored = winpos_clamp_box(m->w, c->pre_snap_geom);
 		} else {
 			int32_t w = MANGO_MAX(200, m->w.width * 2 / 3);
 			int32_t h = MANGO_MAX(200, m->w.height * 2 / 3);
