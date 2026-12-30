@@ -4,19 +4,11 @@ project('mango', ['c'],
 
 subdir('protocols')
 
-is_nixos = false
-os_release = run_command('cat', '/etc/os-release', check: false)
-if os_release.returncode() == 0
-    if os_release.stdout().contains('ID=nixos')
-        is_nixos = true
-    endif
-endif
-
 prefix = get_option('prefix')
 sysconfdir = get_option('sysconfdir')
 
 # If sysconfdir starts with prefix, strip the prefix.
-if sysconfdir.startswith(prefix) and not is_nixos
+if sysconfdir.startswith(prefix)
   sysconfdir = sysconfdir.substring(prefix.length())
   # Ensure sysconfdir is an absolute path.
   if not sysconfdir.startswith('/')
