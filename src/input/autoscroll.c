@@ -234,6 +234,8 @@ static void autoscroll_detach_target(void) {
 
 void autoscroll_stop(void) {
 	bool was_active = (as.state == AS_ACTIVE);
+	if (as.state == AS_PENDING && as.button_held && !as.shutting_down)
+		as.swallow_release_button = BTN_MIDDLE;
 	if (as.hold_timer)
 		wl_event_source_timer_update(as.hold_timer, 0);
 	if (as.tick_timer)

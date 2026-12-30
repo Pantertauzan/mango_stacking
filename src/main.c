@@ -1011,7 +1011,8 @@ int32_t main(int32_t argc, char *argv[]) {
 	int readiness_fd = 0;
 	bool check_config = false;
 
-	if (argc >= 2 && strcmp(argv[1], "--update") == 0) {
+	if (argc >= 2 &&
+		(strcmp(argv[1], "--update") == 0 || strcmp(argv[1], "-u") == 0)) {
 		if (MANGO_SRC_DIR[0] != '\0')
 			setenv("MANGO_STACKING_SRC", MANGO_SRC_DIR, 0);
 		argv[1] = "mango_stacking-update";

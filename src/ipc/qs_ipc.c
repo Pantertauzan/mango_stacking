@@ -31,6 +31,8 @@ struct qs_client {
 	char *buf;
 	size_t buf_len;
 	size_t buf_cap;
+	bool in_callback;
+	bool dead;
 };
 
 struct qs_mon_cache {
@@ -88,15 +90,23 @@ static bool qs_socket_is_live(const char *path) {
 }
 
 static void qs_remove_client(struct qs_client *client) {
-	if (!client)
+	if (!client || client->dead)
 		return;
+	client->dead = true;
 	wl_list_remove(&client->link);
-	if (client->source)
+	wl_list_init(&client->link);
+	if (client->source) {
 		wl_event_source_remove(client->source);
-	if (client->fd >= 0)
+		client->source = NULL;
+	}
+	if (client->fd >= 0) {
 		close(client->fd);
-	free(client->buf);
-	free(client);
+		client->fd = -1;
+	}
+	if (!client->in_callback) {
+		free(client->buf);
+		free(client);
+	}
 }
 
 static bool qs_send_raw(int fd, const char *msg, size_t len) {
@@ -419,6 +429,7 @@ static int qs_client_data_cb(int fd, uint32_t mask, void *data) {
 	if (!(mask & WL_EVENT_READABLE))
 		return 0;
 
+	client->in_callback = true;
 	for (;;) {
 		size_t avail = client->buf_cap - client->buf_len;
 		if (avail < 1024) {
@@ -428,12 +439,12 @@ static int qs_client_data_cb(int fd, uint32_t mask, void *data) {
 			if (client->buf_cap >= QS_IPC_MAX_LINE + 1) {
 				qs_send_error(client->fd, "line too long");
 				qs_remove_client(client);
-				return 0;
+				break;
 			}
 			char *new_buf = realloc(client->buf, new_cap);
 			if (!new_buf) {
 				qs_remove_client(client);
-				return 0;
+				break;
 			}
 			client->buf = new_buf;
 			client->buf_cap = new_cap;
@@ -444,13 +455,13 @@ static int qs_client_data_cb(int fd, uint32_t mask, void *data) {
 			recv(fd, client->buf + client->buf_len, avail - 1, 0);
 		if (n == 0) {
 			qs_remove_client(client);
-			return 0;
+			break;
 		}
 		if (n < 0) {
 			if (errno == EAGAIN || errno == EWOULDBLOCK)
 				break;
 			qs_remove_client(client);
-			return 0;
+			break;
 		}
 
 		client->buf_len += (size_t)n;
@@ -463,8 +474,7 @@ static int qs_client_data_cb(int fd, uint32_t mask, void *data) {
 			*nl = '\0';
 			if (nl > client->buf && nl[-1] == '\r')
 				nl[-1] = '\0';
-			if (client->buf[0] != '\0')
-				qs_handle_json_line(client, client->buf);
+			char *line = client->buf[0] != '\0' ? strdup(client->buf) : NULL;
 
 			size_t consumed = (size_t)(nl - client->buf) + 1;
 			size_t remaining = client->buf_len - consumed;
@@ -472,7 +482,21 @@ static int qs_client_data_cb(int fd, uint32_t mask, void *data) {
 				memmove(client->buf, nl + 1, remaining);
 			client->buf_len = remaining;
 			client->buf[client->buf_len] = '\0';
+
+			if (line) {
+				qs_handle_json_line(client, line);
+				free(line);
+			}
+			if (client->dead)
+				break;
 		}
+		if (client->dead)
+			break;
+	}
+	client->in_callback = false;
+	if (client->dead) {
+		free(client->buf);
+		free(client);
 	}
 	return 0;
 }

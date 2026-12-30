@@ -32,6 +32,7 @@ static WinPosEntry *winpos_entries = NULL;
 static size_t winpos_count = 0;
 static size_t winpos_cap = 0;
 static bool winpos_dirty = false;
+static bool winpos_shutting_down = false;
 
 static bool winpos_get_dir(char *buf, size_t size) {
 	const char *xdg = getenv("XDG_STATE_HOME");
@@ -181,6 +182,7 @@ static void winpos_flush(void) {
 }
 
 void winpos_load(void) {
+	winpos_shutting_down = false;
 	char dir[900];
 	if (!winpos_get_dir(dir, sizeof(dir)))
 		return;
@@ -285,8 +287,8 @@ struct wlr_box winpos_clamp_box(struct wlr_box work_area,
 }
 
 void winpos_record(const Client *c, bool flush) {
-	if (!config.remember_window_position || !c || !c->mon ||
-		!c->mon->wlr_output)
+	if (winpos_shutting_down || !config.remember_window_position || !c ||
+		!c->mon || !c->mon->wlr_output)
 		return;
 	if (!c->isfloating || c->isnamedscratchpad || c->isoverlay ||
 		c->isfullscreen || client_is_unmanaged((Client *)c) ||
@@ -351,7 +353,8 @@ static bool has_overlapping_window_at(const Client *self, Monitor *mon,
 bool winpos_restore(Client *c, Monitor **mon_ptr, bool rule_set_mon,
 					bool rule_set_pos, bool rule_set_size,
 					uint32_t target_tags) {
-	if (!config.remember_window_position || !c || !mon_ptr || !*mon_ptr)
+	if (winpos_shutting_down || !config.remember_window_position || !c ||
+		!mon_ptr || !*mon_ptr)
 		return false;
 	if (rule_set_pos || c->isnamedscratchpad || c->isoverlay ||
 		c->isfullscreen || client_is_unmanaged(c) || client_is_x11_popup(c))
@@ -425,6 +428,7 @@ void winpos_save_all_and_cleanup(void) {
 		}
 		winpos_flush();
 	}
+	winpos_shutting_down = true;
 	free(winpos_entries);
 	winpos_entries = NULL;
 	winpos_count = 0;

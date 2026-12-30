@@ -11,7 +11,7 @@ Technical reference for AI agents and UI authors (e.g. Quickshell QML) building 
 | Item | Value |
 | --- | --- |
 | Binary | `/usr/local/bin/mango_stacking` (side-by-side with stock `/usr/bin/mango`) |
-| Updater | `/usr/local/bin/mango_stacking-update` (also `mango_stacking -u` / `--update`) |
+| Updater | `/usr/local/bin/mango_stacking-update` (also `mango_stacking -u` / `--update [--force] [--no-restart]`; compares installed `-v` commit hash against git `HEAD` and auto-restarts) |
 | CLI IPC tool | `mmsg` (`MANGO_INSTANCE_SIGNATURE`) |
 | Wayland session | `/usr/share/wayland-sessions/mango_stacking.desktop` (`DesktopNames=mango;wlroots`) |
 | `XDG_CURRENT_DESKTOP` | `mango` (preserves Arch `xdg-desktop-portal` via `mango-portals.conf`) |
@@ -83,7 +83,7 @@ See [ipc.md](ipc.md) for the full `mmsg` reference (`get`, `watch`, `dispatch`).
 
 | Dispatcher | Behavior |
 | --- | --- |
-| `snap_window,<left\|right\|up\|down>` | Windows 11-style snapping for floating/stacking windows (halves, quarters, maximize, restore, cross-monitor transfer keeping focus). Never minimizes on `down`. Falls back to `exchange_client` when tiled. |
+| `snap_window,<left\|right\|up\|down>` | Windows 11-style snapping for floating/stacking windows (halves, quarters, maximize, restore, cross-monitor transfer keeping focus and re-centering pre-snap geometry on the target monitor). Never minimizes on `down`. Falls back to `exchange_client` when tiled. |
 | `switch_layout` | Cycles `circle_layout` (or all `layouts[]`) across **all tags on all enabled monitors**. |
 | `restart` | Terminates cleanly and `execv`s `/usr/local/bin/mango_stacking` (closes Wayland clients). |
 | `minimized` / `restore_minimized` | Sends window to/from minimized scratchpad (`tags=0`). |
@@ -120,6 +120,14 @@ titlebar_fg_inactive=0x6c7086ff
 # window_rule=allow_csd:1,app_id:^chromium$
 # window_rule=allow_csd:1,app_id:^discord$
 
+# Single-window visuals (work in both tiling and stacking layouts)
+smart_gaps=1                 # 0 | 1 (removes outer gaps on a single maximized stacking window)
+no_border_when_single=0      # 0 | 1 (hides border when only 1 normal window is visible)
+no_radius_when_single=0      # 0 | 1 (disables corner radius when only 1 normal window is visible)
+
+# Blur & transparency
+# blur_optimized=1 blurs only the cached wallpaper behind translucent windows (faster, hides windows behind them).
+# blur_optimized=0 runs real multi-pass blur so windows behind translucent apps (e.g. Chrome behind Alacritty) remain visible.
 # Border colors (relevant default distinction!)
 # focus_color default:            0xc66b25ff (orange — used when tiled or normal floating)
 # maximized_screen_color default: 0x89aa61ff (green  — used when ismaximizescreen=1)
@@ -136,7 +144,9 @@ autoscroll_threshold_ms=180  # ms (0..1000)
 ## 6. Known Behaviors & Gotchas for Integrators
 
 - **CSD vs SSD detection:** XWayland windows honor `_MOTIF_WM_HINTS` automatically. Wayland apps that draw their own titlebars (Electron, Chrome, Discord) currently need `window_rule=allow_csd:1,app_id:<regex>` because `handle_xdg_decoration_mode_request()` forces `SERVER_SIDE` whenever `allow_csd` is `0`.
-- **Single window in `stacking` mode:** Opens floating at `2/3` of the work area (not auto-maximized). Maximizing sets `ismaximizescreen=1`, which switches border color to `maximized_screen_color` (green by default) and switches the titlebar maximize button to the two-square restore icon (`⧉`).
+- **Single window in `stacking` mode:** Opens floating at `2/3` of the work area (not auto-maximized) unless a remembered position exists in `window_positions.json`. Maximizing sets `ismaximizescreen=1`, switches border color to `maximized_screen_color` (green by default), respects `smart_gaps=1` (0 outer gaps when alone), and switches the titlebar maximize button to the two-square restore icon (`⧉`). Exiting fullscreen restores the exact pre-fullscreen floating geometry, snap zone, or maximized state.
+- **Window position persistence:** Floating/stacking windows save `(x, y, width, height, monitor, maximized)` per `app_id` on close and compositor exit, clamping into the target monitor work area on restore and staggering `+32,+32` if another instance is already at that exact position. Explicit `window_rule` `monitor:` / `offset_x` / `offset_y` / `width` / `height` take precedence.
+- **Blur behind translucent windows:** Set `blur_optimized=0` to see windows behind translucent apps (e.g. Chrome behind Alacritty); `blur_optimized=1` intentionally samples the cached wallpaper only.
 - **Minimized windows & taskbars:** `set_minimized()` sets `tags=0` and `minimized=true` in `get_state`; call `{"cmd":"focus_window","id":<id>}` over `mango-qs.sock` (or `wlr-foreign-toplevel` `unset_minimized`/`activate`) to restore from a taskbar/dock.
 - **Hot-reload:** Editing any sourced file under `~/.config/mango_conf/` triggers `inotify` reload automatically; `titlebar_*`, `autoscroll_*`, `edge_snap_*`, and `qs_ipc_enable` reapply live.
 - **CLI flags:** `-v` version, `-u`/`--update` pull+rebuild+install+restart, `-c <file>` custom config, `-p` validate config, `-d` debug log, `-s <cmd>` startup command, `-r <fd>` readiness notification.
