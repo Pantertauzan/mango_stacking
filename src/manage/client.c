@@ -3817,10 +3817,26 @@ void client_set_fake_fullscreen(Client *c, int32_t fakefullscreen) {
 static void maximize_screen_gaps(Client *c, int32_t *gappoh, int32_t *gappov) {
 	*gappoh = config.gappoh;
 	*gappov = config.gappov;
-	if (config.monocle_no_gap && c->mon && !c->mon->isoverview &&
-		is_monocle_layout(c->mon)) {
+	if (!c || !c->mon || c->mon->isoverview)
+		return;
+	if (config.monocle_no_gap && is_monocle_layout(c->mon)) {
 		*gappoh = 0;
 		*gappov = 0;
+		return;
+	}
+	uint32_t cur_tag = get_mon_curtag(c->mon);
+	const Layout *lt = c->mon->pertag ? c->mon->pertag->ltidxs[cur_tag] : NULL;
+	if (config.smartgaps && lt && lt->id == STACKING) {
+		int visible = 0;
+		Client *other;
+		wl_list_for_each(other, &server.clients, link) {
+			if (ISNORMAL(other) && VISIBLEON(other, c->mon))
+				visible++;
+		}
+		if (visible <= 1) {
+			*gappoh = 0;
+			*gappov = 0;
+		}
 	}
 }
 
