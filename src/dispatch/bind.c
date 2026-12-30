@@ -1887,6 +1887,7 @@ int32_t toggle_floating(const Arg *arg) {
 		isfloating = !sel->isfloating;
 	}
 
+	sel->stacking_auto_float = false;
 	client_set_floating(sel, isfloating, false);
 	return 0;
 }

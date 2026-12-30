@@ -875,7 +875,7 @@ void handle_new_output(struct wl_listener *listener, void *data) {
 	for (i = 0; i <= config.tag_num; i++) {
 		m->pertag->nmasters[i] = config.default_nmaster;
 		m->pertag->mfacts[i] = config.default_mfact;
-		m->pertag->ltidxs[i] = &layouts[0];
+		m->pertag->ltidxs[i] = layout_find_by_name(config.default_layout);
 	}
 
 	// Applies the tag rule.

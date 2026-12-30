@@ -1730,9 +1730,15 @@ void client_reset_mon_tags(Client *c, Monitor *mon, uint32_t newtags) {
 }
 
 void check_match_tag_floating_rule(Client *c, Monitor *mon) {
-	if (c->tags && !c->isfloating && mon && !c->swallowing &&
-		mon->pertag->open_as_floating[get_tags_first_tag_num(c->tags)]) {
-		c->isfloating = 1;
+	if (c->tags && !c->isfloating && mon && !c->swallowing) {
+		uint32_t tag = get_tags_first_tag_num(c->tags);
+		if (mon->pertag->open_as_floating[tag]) {
+			c->isfloating = 1;
+		} else if (mon->pertag->ltidxs[tag] &&
+				   mon->pertag->ltidxs[tag]->id == STACKING) {
+			c->isfloating = 1;
+			c->stacking_auto_float = true;
+		}
 	}
 }
 
@@ -3608,6 +3614,11 @@ static void client_set_floating_internal(Client *c, int32_t floating,
 
 	struct wlr_box target_box;
 	c->isfloating = floating;
+	if (!floating) {
+		c->edge_snap_zone = EDGE_SNAP_NONE;
+		c->has_pre_snap_geom = false;
+		c->stacking_auto_float = false;
+	}
 	bool window_size_outofrange = false;
 
 	if (!c || !c->mon || !client_surface(c)->mapped || c->iskilling)
@@ -3718,6 +3729,7 @@ void client_set_fullscreen(
 			resize(c, c->mon->m, (ResizeOpts){.interact = 1});
 
 	} else {
+		c->edge_snap_zone = EDGE_SNAP_NONE;
 		c->bw = c->no_border ? 0 : config.borderpx;
 		if (c->isfloating)
 			client_set_floating_internal(c, 1, false, false);
@@ -3792,6 +3804,7 @@ void client_set_maximize_screen(Client *c, int32_t maximizescreen,
 		if (!is_scroller_layout(c->mon) || c->isfloating)
 			resize(c, maximizescreen_box, (ResizeOpts){.interact = 0});
 	} else {
+		c->edge_snap_zone = EDGE_SNAP_NONE;
 		c->bw = c->no_border ? 0 : config.borderpx;
 		if (c->isfloating)
 			client_set_floating_internal(c, 1, false, false);

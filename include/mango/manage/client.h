@@ -40,6 +40,13 @@ enum {
  * animations. */
 enum { UP, DOWN, LEFT, RIGHT, UNDIR, ALLDIR }; /* smartmovewin */
 
+typedef enum EdgeSnapZone {
+	EDGE_SNAP_NONE = 0,
+	EDGE_SNAP_LEFT,
+	EDGE_SNAP_RIGHT,
+	EDGE_SNAP_MAXIMIZE,
+} EdgeSnapZone;
+
 #define ISTILED(A)                                                             \
 	(A && !(A)->isfloating && !(A)->isminimized && !(A)->iskilling &&          \
 	 !(A)->ismaximizescreen && !(A)->isfullscreen && !(A)->isunglobal)
@@ -263,6 +270,10 @@ struct Client {
 	bool wayland_scale_active;
 	/* temporarily hidden while workspace overview renders offscreen previews */
 	bool wsov_hidden;
+	bool stacking_auto_float;
+	EdgeSnapZone edge_snap_zone;
+	struct wlr_box pre_snap_geom;
+	bool has_pre_snap_geom;
 };
 
 #define CLIENT_GROUP_PREV_OFF offsetof(Client, group_prev)

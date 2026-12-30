@@ -1,6 +1,8 @@
 #include "mango/layout/arrange.h"
+#include "mango/animation/client.h"
 #include "mango/animation/tag.h"
 #include "mango/common/server.h"
+#include "mango/common/util.h"
 #include "mango/dispatch/bind.h"
 #include "mango/input/pointer.h"
 #include "mango/ipc/ipc.h"
@@ -1158,7 +1160,8 @@ void pre_calculate_before_arrange(Monitor *m, bool want_animation,
 			!m->sel->isoverlay &&
 			!(config.float_full_to_top && m->sel->isfloating) &&
 			!wsov_hidden_from_arrange(m, m->sel) && visible &&
-			ISFULLSCREEN(c) && !c->isoverlay) {
+			ISFULLSCREEN(c) && !c->isoverlay &&
+			!(c->isfloating && c->ismaximizescreen && !c->isfullscreen)) {
 			clear_fullscreen_and_maximize_screen_state(c);
 		}
 
@@ -1391,6 +1394,37 @@ void tag_gather_apply(Monitor *m) {
 		tag_gather_reset_slot(m, i);
 }
 
+void stacking(Monitor *m) {
+	Client *c = NULL;
+
+	if (!m)
+		return;
+
+	wl_list_for_each(c, &server.clients, link) {
+		if (!VISIBLEON(c, m) || !ISTILED(c) || c == server.grab_client)
+			continue;
+
+		c->isfloating = 1;
+		c->stacking_auto_float = true;
+		if (c->float_geom.width <= 0 || c->float_geom.height <= 0 ||
+			(c->float_geom.width >= m->w.width &&
+			 c->float_geom.height >= m->w.height)) {
+			c->float_geom = (struct wlr_box){
+				.width = MANGO_MAX(200, m->w.width * 2 / 3),
+				.height = MANGO_MAX(200, m->w.height * 2 / 3),
+			};
+			c->float_geom = client_center_geometry(c, m, c->float_geom, 0, 0);
+		}
+		c->geom = c->float_geom;
+		if (!c->iscustompos)
+			set_float_malposition(c);
+		client_reparent_group(c);
+		client_sync_layer(c);
+		client_sync_tiled_hint(c);
+		resize(c, c->geom, (ResizeOpts){.interact = 0});
+	}
+}
+
 Layout overviewlayout = {"󰃇", overview, "overview"};
 
 Layout layouts[] = {
@@ -1414,7 +1448,18 @@ Layout layouts[] = {
 	{"DW", dwindle, "dwindle", DWINDLE},
 	{"F", fair, "fair", FAIR},
 	{"VF", vertical_fair, "vertical_fair", VERTICAL_FAIR},
+	{"ST", stacking, "stacking", STACKING},
 };
+
+const Layout *layout_find_by_name(const char *name) {
+	if (name && name[0]) {
+		for (size_t i = 0; i < LENGTH(layouts); i++) {
+			if (strcmp(layouts[i].name, name) == 0)
+				return &layouts[i];
+		}
+	}
+	return &layouts[0];
+}
 
 bool special_handle_empty_view(Monitor *m, bool from_view) {
 	if (!is_special_active(m)) {
@@ -1449,6 +1494,27 @@ void arrange(Monitor *m, bool want_animation, bool from_view) {
 
 	if (special_handle_empty_view(m, from_view))
 		return;
+
+	if (!m->isoverview) {
+		uint32_t cur_tag = get_mon_curtag(m);
+		const Layout *cur_lt = m->pertag->ltidxs[cur_tag];
+		if (cur_lt && cur_lt->id != STACKING) {
+			Client *sc;
+			wl_list_for_each(sc, &server.clients, link) {
+				if (!VISIBLEON(sc, m) || !sc->isfloating ||
+					!sc->stacking_auto_float || sc->is_in_scratchpad ||
+					sc->isnamedscratchpad || sc == server.grab_client)
+					continue;
+				sc->isfloating = 0;
+				sc->stacking_auto_float = false;
+				sc->edge_snap_zone = EDGE_SNAP_NONE;
+				sc->has_pre_snap_geom = false;
+				client_reparent_group(sc);
+				client_sync_layer(sc);
+				client_sync_tiled_hint(sc);
+			}
+		}
+	}
 
 	pre_calculate_before_arrange(m, want_animation, from_view, false);
 	/* Must run after pre_calculate: global windows get their tags rewritten

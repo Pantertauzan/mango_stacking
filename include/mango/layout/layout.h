@@ -36,8 +36,9 @@ enum {
 	DWINDLE,
 	FAIR,
 	VERTICAL_FAIR,
+	STACKING,
 };
 
-extern Layout layouts[14];
+extern Layout layouts[15];
 
 #endif

@@ -402,6 +402,13 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
 		config->snap_distance = atoi(value);
 	} else if (strcmp(key, "enable_floating_snap") == 0) {
 		config->enable_floating_snap = atoi(value);
+	} else if (strcmp(key, "default_layout") == 0) {
+		snprintf(config->default_layout, sizeof(config->default_layout), "%s",
+				 value);
+	} else if (strcmp(key, "edge_snap_enable") == 0) {
+		config->edge_snap_enable = atoi(value);
+	} else if (strcmp(key, "edge_snap_threshold") == 0) {
+		config->edge_snap_threshold = atoi(value);
 	} else if (strcmp(key, "float_full_to_top") == 0) {
 		config->float_full_to_top = atoi(value);
 	} else if (strcmp(key, "drag_tile_to_tile") == 0) {
@@ -2676,6 +2683,9 @@ void set_value_default() {
 	config.snap_distance = 30;
 	config.drag_tile_to_tile = 1;
 	config.enable_floating_snap = 0;
+	snprintf(config.default_layout, sizeof(config.default_layout), "tile");
+	config.edge_snap_enable = 1;
+	config.edge_snap_threshold = 8;
 	config.float_full_to_top = 0;
 	config.swipe_min_threshold = 1;
 	config.gesture_live = 1;
@@ -3060,6 +3070,8 @@ void override_config(void) {
 	config.enable_floating_snap = CLAMP_INT(config.enable_floating_snap, 0, 1);
 	config.float_full_to_top = CLAMP_INT(config.float_full_to_top, 0, 1);
 	config.snap_distance = CLAMP_INT(config.snap_distance, 0, 99999);
+	config.edge_snap_enable = CLAMP_INT(config.edge_snap_enable, 0, 1);
+	config.edge_snap_threshold = CLAMP_INT(config.edge_snap_threshold, 1, 200);
 	config.cursor_size = CLAMP_INT(config.cursor_size, 4, 512);
 	config.no_border_when_single =
 		CLAMP_INT(config.no_border_when_single, 0, 1);

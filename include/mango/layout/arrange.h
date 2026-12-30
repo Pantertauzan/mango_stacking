@@ -52,6 +52,8 @@ void tag_gather_apply(Monitor *m);
 void tag_gather_move_pertag(Monitor *m, uint32_t dst, uint32_t src);
 
 void arrange(Monitor *m, bool want_animation, bool from_view);
+void stacking(Monitor *m);
+const Layout *layout_find_by_name(const char *name);
 #endif
 
 // empty special view: keep it when entered via a view switch, exit otherwise.
