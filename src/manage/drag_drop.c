@@ -808,6 +808,7 @@ static void client_drag_unsnap_if_needed(Client *c, double x, double y) {
 		client_pending_maximized_state(c, 0);
 		if (!c->force_fakemaximize)
 			client_set_maximized(c, false);
+		client_update_titlebar_maximized(c);
 	}
 
 	struct wlr_box restored = edge_snap_unsnap_box(m->w, x, y, w, h);

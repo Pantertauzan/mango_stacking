@@ -135,4 +135,7 @@ Live events pushed on the same socket: `workspace`, `window_focus`, `autoscroll`
 
 ## Credits & License
 
+- Agent / Quickshell integration reference: [docs/agent-reference.md](docs/agent-reference.md)
+- `mmsg` IPC reference: [docs/ipc.md](docs/ipc.md)
+
 Based on [MangoWM](https://github.com/mangowm/mango). Licensed under GPL-3.0 — see [LICENSE](LICENSE).

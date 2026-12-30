@@ -297,6 +297,7 @@ int32_t snap_window(const Arg *arg) {
 			client_pending_maximized_state(c, 0);
 			if (!c->force_fakemaximize)
 				client_set_maximized(c, false);
+			client_update_titlebar_maximized(c);
 		}
 		c->edge_snap_zone = EDGE_SNAP_NONE;
 		c->has_pre_snap_geom = false;
@@ -307,6 +308,7 @@ int32_t snap_window(const Arg *arg) {
 			client_pending_maximized_state(c, 0);
 			if (!c->force_fakemaximize)
 				client_set_maximized(c, false);
+			client_update_titlebar_maximized(c);
 		}
 		struct wlr_box box = edge_snap_target_box(m->w, next);
 		c->edge_snap_zone = next;
