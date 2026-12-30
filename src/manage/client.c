@@ -2739,6 +2739,7 @@ void handle_client_unmap(struct wl_listener *listener, void *data) {
 	workspace_overview_client_removed(c);
 
 	if (c == server.grab_client) {
+		edge_snap_preview_hide();
 		server.cursor_mode = CurNormal;
 		server.grab_client = NULL;
 		server.grab_button = 0;

@@ -1052,6 +1052,9 @@ void pointer_resize_floating_window(Client *gc, double x, double y) {
 	int32_t cdx = 0, cdy = 0;
 	struct wlr_box box = gc->geom;
 
+	gc->edge_snap_zone = EDGE_SNAP_NONE;
+	gc->has_pre_snap_geom = false;
+
 	if (edge & (WLR_EDGE_LEFT | WLR_EDGE_RIGHT)) {
 		cdx = (int32_t)round(x) - server.grab_offset_x;
 		if (edge & WLR_EDGE_RIGHT) {
@@ -1180,6 +1183,10 @@ void pointer_end_grab_client(bool follow_pointer) {
 
 	moved = server.cursor->x != server.grab_pointer_x ||
 			server.cursor->y != server.grab_pointer_y;
+	EdgeSnapZone snap_zone = (EdgeSnapZone)server.edge_snap_pending_zone;
+	struct wlr_box snap_box = server.edge_snap_pending_box;
+	struct wlr_box pre_drag_source = gc->drag_card_source_geom;
+	edge_snap_preview_hide();
 	if (move_grab)
 		client_drag_card_finish(gc);
 	/* A plain click on a resize border must not snap the window; every other
@@ -1223,11 +1230,34 @@ void pointer_end_grab_client(bool follow_pointer) {
 	if (gc->drag_to_tile && config.drag_tile_to_tile) {
 		client_drag_place_tile(gc);
 		gc->float_geom = gc->drag_tile_float_backup_geom;
-	} else if (!border_resize || moved) {
-		apply_window_snap(gc);
-		commit_geometry = gc->isfloating && gc->mon && !gc->mon->isoverview &&
-						  !workspace_overview_is_active_on(gc->mon) &&
-						  (move_grab || config.enable_floating_snap);
+	} else if (move_grab && snap_zone != EDGE_SNAP_NONE && gc->isfloating &&
+			   !gc->drag_to_tile && gc->mon && !gc->mon->isoverview &&
+			   !workspace_overview_is_active_on(gc->mon)) {
+		if (!gc->has_pre_snap_geom) {
+			gc->pre_snap_geom =
+				pre_drag_source.width > 0 ? pre_drag_source : gc->geom;
+			gc->has_pre_snap_geom = true;
+		}
+		gc->edge_snap_zone = snap_zone;
+		if (snap_zone == EDGE_SNAP_MAXIMIZE) {
+			gc->float_geom = gc->pre_snap_geom;
+			client_set_maximize_screen(gc, 1, false);
+		} else {
+			gc->float_geom = snap_box;
+			resize(gc, snap_box, (ResizeOpts){.interact = 0});
+		}
+	} else {
+		if (move_grab && gc->isfloating && !gc->drag_to_tile &&
+			gc->edge_snap_zone == EDGE_SNAP_NONE) {
+			gc->has_pre_snap_geom = false;
+		}
+		if (!border_resize || moved) {
+			apply_window_snap(gc);
+			commit_geometry = gc->isfloating && gc->mon &&
+							  !gc->mon->isoverview &&
+							  !workspace_overview_is_active_on(gc->mon) &&
+							  (move_grab || config.enable_floating_snap);
+		}
 	}
 	gc->drag_to_tile = false;
 	if (commit_geometry)

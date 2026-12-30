@@ -553,11 +553,172 @@ void client_drag_update_wsov_drop_area(Client *c, double x, double y) {
 	}
 }
 
+EdgeSnapZone edge_snap_detect_zone(struct wlr_box work_area, double x,
+								   double y, int32_t threshold) {
+	if (threshold <= 0 || work_area.width <= 0 || work_area.height <= 0)
+		return EDGE_SNAP_NONE;
+	if (x < work_area.x || x > work_area.x + work_area.width ||
+		y > work_area.y + work_area.height)
+		return EDGE_SNAP_NONE;
+	if (x <= work_area.x + threshold)
+		return EDGE_SNAP_LEFT;
+	if (x >= work_area.x + work_area.width - threshold)
+		return EDGE_SNAP_RIGHT;
+	if (y <= work_area.y + threshold)
+		return EDGE_SNAP_MAXIMIZE;
+	return EDGE_SNAP_NONE;
+}
+
+struct wlr_box edge_snap_target_box(struct wlr_box work_area,
+									EdgeSnapZone zone) {
+	switch (zone) {
+	case EDGE_SNAP_LEFT:
+		return (struct wlr_box){
+			.x = work_area.x,
+			.y = work_area.y,
+			.width = work_area.width / 2,
+			.height = work_area.height,
+		};
+	case EDGE_SNAP_RIGHT:
+		return (struct wlr_box){
+			.x = work_area.x + work_area.width / 2,
+			.y = work_area.y,
+			.width = work_area.width - work_area.width / 2,
+			.height = work_area.height,
+		};
+	case EDGE_SNAP_MAXIMIZE:
+		return work_area;
+	default:
+		return (struct wlr_box){0};
+	}
+}
+
+struct wlr_box edge_snap_unsnap_box(struct wlr_box work_area, double x,
+									double y, int32_t width, int32_t height) {
+	int32_t nx = (int32_t)lround(x) - width / 2;
+	int32_t ny = (int32_t)lround(y) - height / 2;
+	if (ny < work_area.y)
+		ny = work_area.y;
+	return (struct wlr_box){
+		.x = nx,
+		.y = ny,
+		.width = width,
+		.height = height,
+	};
+}
+
+void edge_snap_preview_hide(void) {
+	if (server.edge_snap_preview)
+		wlr_scene_node_set_enabled(&server.edge_snap_preview->node, false);
+	server.edge_snap_pending_zone = EDGE_SNAP_NONE;
+	server.edge_snap_pending_mon = NULL;
+}
+
+void edge_snap_preview_update(Client *c, double x, double y,
+							  bool wsov_drop_target) {
+	if (!config.edge_snap_enable || !c || !c->isfloating || c->drag_to_tile ||
+		wsov_drop_target) {
+		edge_snap_preview_hide();
+		return;
+	}
+
+	Monitor *m = monitor_at_point(x, y);
+	if (!m || m->isoverview || workspace_overview_is_active_on(m)) {
+		edge_snap_preview_hide();
+		return;
+	}
+
+	EdgeSnapZone zone =
+		edge_snap_detect_zone(m->w, x, y, config.edge_snap_threshold);
+	if (zone == EDGE_SNAP_NONE) {
+		edge_snap_preview_hide();
+		return;
+	}
+
+	struct wlr_box box = edge_snap_target_box(m->w, zone);
+	const float alpha = 0.28f;
+	float color[4] = {
+		config.focuscolor[0] * alpha,
+		config.focuscolor[1] * alpha,
+		config.focuscolor[2] * alpha,
+		alpha,
+	};
+
+	if (!server.edge_snap_preview) {
+		server.edge_snap_preview = wlr_scene_rect_create(
+			server.layers[LyrOverlay], box.width, box.height, color);
+		if (!server.edge_snap_preview)
+			return;
+	}
+
+	wlr_scene_rect_set_color(server.edge_snap_preview, color);
+	wlr_scene_rect_set_corner_radii(server.edge_snap_preview,
+									corner_radii_all(config.border_radius));
+	wlr_scene_rect_set_size(server.edge_snap_preview, box.width, box.height);
+	wlr_scene_node_set_position(&server.edge_snap_preview->node, box.x, box.y);
+	wlr_scene_node_raise_to_top(&server.edge_snap_preview->node);
+	wlr_scene_node_set_enabled(&server.edge_snap_preview->node, true);
+
+	server.edge_snap_pending_zone = zone;
+	server.edge_snap_pending_mon = m;
+	server.edge_snap_pending_box = box;
+}
+
+static void client_drag_unsnap_if_needed(Client *c, double x, double y) {
+	if (!c || !c->isfloating || c->drag_to_tile)
+		return;
+	if (c->edge_snap_zone == EDGE_SNAP_NONE && !c->ismaximizescreen)
+		return;
+
+	double dx = x - server.grab_pointer_x;
+	double dy = y - server.grab_pointer_y;
+	if (dx * dx + dy * dy < 16.0)
+		return;
+
+	Monitor *m = c->mon ? c->mon : monitor_at_point(x, y);
+	if (!m)
+		return;
+
+	int32_t w = 0, h = 0;
+	if (c->has_pre_snap_geom && c->pre_snap_geom.width > 0 &&
+		c->pre_snap_geom.height > 0) {
+		w = c->pre_snap_geom.width;
+		h = c->pre_snap_geom.height;
+	} else if (c->float_geom.width > 0 && c->float_geom.height > 0 &&
+			   (c->float_geom.width < m->w.width ||
+				c->float_geom.height < m->w.height)) {
+		w = c->float_geom.width;
+		h = c->float_geom.height;
+	} else {
+		w = MANGO_MAX(200, m->w.width * 2 / 3);
+		h = MANGO_MAX(200, m->w.height * 2 / 3);
+	}
+
+	c->edge_snap_zone = EDGE_SNAP_NONE;
+	c->has_pre_snap_geom = false;
+	if (c->ismaximizescreen) {
+		client_pending_maximized_state(c, 0);
+		if (!c->force_fakemaximize)
+			client_set_maximized(c, false);
+	}
+
+	struct wlr_box restored = edge_snap_unsnap_box(m->w, x, y, w, h);
+	server.grab_offset_x = (int32_t)lround(x) - restored.x;
+	server.grab_offset_y = (int32_t)lround(y) - restored.y;
+	c->geom = restored;
+	c->float_geom = restored;
+	if (client_drag_card_active(c)) {
+		c->drag_card_geom = restored;
+		client_drag_card_update(c, &restored);
+	}
+}
+
 void client_drag_motion(Client *c, double x, double y, bool wsov_drop_target) {
 	if (!c || server.cursor_mode != CurMove)
 		return;
 
 	c->iscustomsize = 1;
+	client_drag_unsnap_if_needed(c, x, y);
 	Client *target = NULL;
 	if (c->drag_to_tile && !wsov_drop_target)
 		target = client_drag_group_bar_target_at(x, y, c);
@@ -605,6 +766,7 @@ void client_drag_motion(Client *c, double x, double y, bool wsov_drop_target) {
 		};
 		resize(c, c->float_geom, (ResizeOpts){.interact = 1});
 	}
+	edge_snap_preview_update(c, x, y, wsov_drop_target);
 }
 
 void client_drag_motion_wsov(double x, double y) {
@@ -725,6 +887,7 @@ void client_drag_cancel_wsov_handoff(Client *c) {
 
 	if (server.cursor_mode == CurMove)
 		client_drag_card_finish(c);
+	edge_snap_preview_hide();
 	server.cursor_mode = CurNormal;
 	server.grab_client = NULL;
 	server.grab_button = 0;

@@ -2,7 +2,9 @@
 #define __MANAGE_DRAG_DROP_H__ 1
 
 #include "mango/common/types.h"
+#include "mango/manage/client.h"
 #include <stdbool.h>
+#include <wlr/util/box.h>
 
 bool client_drag_card_begin(Client *c, const struct wlr_box *geometry);
 void client_drag_card_update(Client *c, const struct wlr_box *geometry);
@@ -25,5 +27,15 @@ void client_drag_cancel_wsov_handoff(Client *c);
 Client *client_drag_find_closest_tiled(Client *c);
 void client_drag_place_tile(Client *c);
 void client_drag_place_tile_on(Client *c, Client *target);
+
+EdgeSnapZone edge_snap_detect_zone(struct wlr_box work_area, double x,
+								   double y, int32_t threshold);
+struct wlr_box edge_snap_target_box(struct wlr_box work_area,
+									EdgeSnapZone zone);
+struct wlr_box edge_snap_unsnap_box(struct wlr_box work_area, double x,
+									double y, int32_t width, int32_t height);
+void edge_snap_preview_update(Client *c, double x, double y,
+							  bool wsov_drop_target);
+void edge_snap_preview_hide(void);
 
 #endif

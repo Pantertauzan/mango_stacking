@@ -147,6 +147,11 @@ struct MangoServer {
 	MangoBarDecoration *group_bar_hover;
 	bool drop_to_group;
 
+	struct wlr_scene_rect *edge_snap_preview;
+	int32_t edge_snap_pending_zone;
+	Monitor *edge_snap_pending_mon;
+	struct wlr_box edge_snap_pending_box;
+
 	/* Outputs / monitors */
 	struct wlr_output_layout *output_layout;
 	struct wlr_box scene_geometry;
