@@ -470,6 +470,8 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
 		config->autoscroll_deadzone = atoi(value);
 	} else if (strcmp(key, "autoscroll_threshold_ms") == 0) {
 		config->autoscroll_threshold_ms = atoi(value);
+	} else if (strcmp(key, "qs_ipc_enable") == 0) {
+		config->qs_ipc_enable = atoi(value);
 	} else if (strcmp(key, "float_full_to_top") == 0) {
 		config->float_full_to_top = atoi(value);
 	} else if (strcmp(key, "drag_tile_to_tile") == 0) {
@@ -2759,6 +2761,7 @@ void set_value_default() {
 	config.autoscroll_speed = 1.5;
 	config.autoscroll_deadzone = 12;
 	config.autoscroll_threshold_ms = 180;
+	config.qs_ipc_enable = 1;
 	config.float_full_to_top = 0;
 	config.swipe_min_threshold = 1;
 	config.gesture_live = 1;
@@ -3158,6 +3161,7 @@ void override_config(void) {
 	config.autoscroll_deadzone = CLAMP_INT(config.autoscroll_deadzone, 0, 200);
 	config.autoscroll_threshold_ms =
 		CLAMP_INT(config.autoscroll_threshold_ms, 0, 1000);
+	config.qs_ipc_enable = CLAMP_INT(config.qs_ipc_enable, 0, 1);
 	config.cursor_size = CLAMP_INT(config.cursor_size, 4, 512);
 	config.no_border_when_single =
 		CLAMP_INT(config.no_border_when_single, 0, 1);

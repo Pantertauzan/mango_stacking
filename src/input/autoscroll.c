@@ -6,6 +6,7 @@
 #include "mango/input/keyboard.h"
 #include "mango/input/pointer.h"
 #include "mango/input/seat.h"
+#include "mango/ipc/qs_ipc.h"
 #include "mango/manage/monitor.h"
 #include "mango/switcher/switcher.h"
 #include "mango/workspace_overview/workspace_overview.h"
@@ -245,6 +246,9 @@ void autoscroll_stop(void) {
 	as.button_held = false;
 	as.scrolled_while_held = false;
 
+	if (was_active)
+		qs_ipc_notify_autoscroll(false);
+
 	if (was_active && !as.shutting_down && server.seat && server.display &&
 		server.cursor) {
 		if (!server.cursor_hidden)
@@ -280,6 +284,7 @@ static void autoscroll_activate(void) {
 
 	if (as.tick_timer)
 		wl_event_source_timer_update(as.tick_timer, 16);
+	qs_ipc_notify_autoscroll(true);
 }
 
 static int autoscroll_hold_timer_cb(void *data) {

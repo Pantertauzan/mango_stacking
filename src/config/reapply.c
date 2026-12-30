@@ -28,6 +28,7 @@
 #include "mango/input/keyboard.h"
 #include "mango/input/pointer.h"
 #include "mango/ipc/ipc.h"
+#include "mango/ipc/qs_ipc.h"
 #include "mango/layout/arrange.h"
 #include "mango/layout/layout.h"
 #include "mango/layout/tag_ratio.h"
@@ -225,6 +226,7 @@ void reset_option(void) {
 
 	reapply_tagrule();
 	reapply_monitor_rules();
+	qs_ipc_reapply();
 
 	/* A global reload must re-apply every monitor, not just the selected one:
 	 * layout-affecting options such as always_show_group_bar reserve or release

@@ -443,6 +443,7 @@ typedef struct {
 	double autoscroll_speed;
 	int32_t autoscroll_deadzone;
 	int32_t autoscroll_threshold_ms;
+	int32_t qs_ipc_enable;
 	int32_t float_full_to_top;
 	int32_t drag_tile_to_tile;
 	uint32_t swipe_min_threshold;

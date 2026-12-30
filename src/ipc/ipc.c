@@ -1,4 +1,5 @@
 #include "mango/ipc/ipc.h"
+#include "mango/ipc/qs_ipc.h"
 #include "mango/common/log.h"
 #include "mango/common/server.h"
 #include "mango/common/util.h"
@@ -78,7 +79,7 @@ Client *client_by_id(uint32_t id) {
 	return NULL;
 }
 
-static Client *client_by_id_all(uint32_t id) {
+Client *client_by_id_all(uint32_t id) {
 	Client *c;
 	wl_list_for_each(c, &server.clients, link) {
 		if (c->id == id)
@@ -526,6 +527,8 @@ void handle_print_status(struct wl_listener *listener, void *data) {
 
 		mango_ext_workspace_printstatus(m);
 	}
+
+	qs_ipc_on_status_change();
 }
 
 /* ---------- Init & cleanup ---------- */
@@ -534,6 +537,7 @@ static struct wl_event_source *ipc_event_source = NULL;
 static char ipc_socket_path[256];
 
 void ipc_cleanup(void) {
+	qs_ipc_cleanup();
 	if (ipc_event_source)
 		wl_event_source_remove(ipc_event_source);
 	if (ipc_socket_fd >= 0)
@@ -1422,4 +1426,6 @@ void ipc_init(struct wl_event_loop *loop) {
 
 	ipc_event_source = wl_event_loop_add_fd(
 		loop, ipc_socket_fd, WL_EVENT_READABLE, ipc_handle_connection, loop);
+
+	qs_ipc_init(loop);
 }

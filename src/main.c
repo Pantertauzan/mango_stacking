@@ -294,6 +294,7 @@ static char *env_vars[] = {
 	"XCURSOR_THEME",
 	"XCURSOR_SIZE",
 	"MANGO_INSTANCE_SIGNATURE",
+	"MANGO_QS_SOCKET",
 	NULL,
 };
 
