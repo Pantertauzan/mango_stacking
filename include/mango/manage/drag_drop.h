@@ -32,6 +32,9 @@ EdgeSnapZone edge_snap_detect_zone(struct wlr_box work_area, double x,
 								   double y, int32_t threshold);
 struct wlr_box edge_snap_target_box(struct wlr_box work_area,
 									EdgeSnapZone zone);
+EdgeSnapZone edge_snap_next_zone(EdgeSnapZone cur, int32_t dir,
+								 bool *want_minimize,
+								 bool *want_cross_monitor);
 struct wlr_box edge_snap_unsnap_box(struct wlr_box work_area, double x,
 									double y, int32_t width, int32_t height);
 void edge_snap_preview_update(Client *c, double x, double y,

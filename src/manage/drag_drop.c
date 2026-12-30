@@ -586,25 +586,120 @@ EdgeSnapZone edge_snap_detect_zone(struct wlr_box work_area, double x,
 
 struct wlr_box edge_snap_target_box(struct wlr_box work_area,
 									EdgeSnapZone zone) {
+	int32_t half_w = work_area.width / 2;
+	int32_t right_w = work_area.width - half_w;
+	int32_t half_h = work_area.height / 2;
+	int32_t bottom_h = work_area.height - half_h;
+
 	switch (zone) {
 	case EDGE_SNAP_LEFT:
 		return (struct wlr_box){
 			.x = work_area.x,
 			.y = work_area.y,
-			.width = work_area.width / 2,
+			.width = half_w,
 			.height = work_area.height,
 		};
 	case EDGE_SNAP_RIGHT:
 		return (struct wlr_box){
-			.x = work_area.x + work_area.width / 2,
+			.x = work_area.x + half_w,
 			.y = work_area.y,
-			.width = work_area.width - work_area.width / 2,
+			.width = right_w,
 			.height = work_area.height,
+		};
+	case EDGE_SNAP_TOP_LEFT:
+		return (struct wlr_box){
+			.x = work_area.x,
+			.y = work_area.y,
+			.width = half_w,
+			.height = half_h,
+		};
+	case EDGE_SNAP_TOP_RIGHT:
+		return (struct wlr_box){
+			.x = work_area.x + half_w,
+			.y = work_area.y,
+			.width = right_w,
+			.height = half_h,
+		};
+	case EDGE_SNAP_BOTTOM_LEFT:
+		return (struct wlr_box){
+			.x = work_area.x,
+			.y = work_area.y + half_h,
+			.width = half_w,
+			.height = bottom_h,
+		};
+	case EDGE_SNAP_BOTTOM_RIGHT:
+		return (struct wlr_box){
+			.x = work_area.x + half_w,
+			.y = work_area.y + half_h,
+			.width = right_w,
+			.height = bottom_h,
 		};
 	case EDGE_SNAP_MAXIMIZE:
 		return work_area;
 	default:
 		return (struct wlr_box){0};
+	}
+}
+
+EdgeSnapZone edge_snap_next_zone(EdgeSnapZone cur, int32_t dir,
+								 bool *want_minimize,
+								 bool *want_cross_monitor) {
+	if (want_minimize)
+		*want_minimize = false;
+	if (want_cross_monitor)
+		*want_cross_monitor = false;
+
+	switch (dir) {
+	case LEFT:
+		if (cur == EDGE_SNAP_RIGHT || cur == EDGE_SNAP_TOP_RIGHT ||
+			cur == EDGE_SNAP_BOTTOM_RIGHT)
+			return EDGE_SNAP_NONE;
+		if (cur == EDGE_SNAP_LEFT || cur == EDGE_SNAP_TOP_LEFT ||
+			cur == EDGE_SNAP_BOTTOM_LEFT) {
+			if (want_cross_monitor)
+				*want_cross_monitor = true;
+			return EDGE_SNAP_LEFT;
+		}
+		return EDGE_SNAP_LEFT;
+	case RIGHT:
+		if (cur == EDGE_SNAP_LEFT || cur == EDGE_SNAP_TOP_LEFT ||
+			cur == EDGE_SNAP_BOTTOM_LEFT)
+			return EDGE_SNAP_NONE;
+		if (cur == EDGE_SNAP_RIGHT || cur == EDGE_SNAP_TOP_RIGHT ||
+			cur == EDGE_SNAP_BOTTOM_RIGHT) {
+			if (want_cross_monitor)
+				*want_cross_monitor = true;
+			return EDGE_SNAP_RIGHT;
+		}
+		return EDGE_SNAP_RIGHT;
+	case UP:
+		if (cur == EDGE_SNAP_LEFT)
+			return EDGE_SNAP_TOP_LEFT;
+		if (cur == EDGE_SNAP_RIGHT)
+			return EDGE_SNAP_TOP_RIGHT;
+		if (cur == EDGE_SNAP_BOTTOM_LEFT)
+			return EDGE_SNAP_LEFT;
+		if (cur == EDGE_SNAP_BOTTOM_RIGHT)
+			return EDGE_SNAP_RIGHT;
+		return EDGE_SNAP_MAXIMIZE;
+	case DOWN:
+		if (cur == EDGE_SNAP_MAXIMIZE)
+			return EDGE_SNAP_NONE;
+		if (cur == EDGE_SNAP_TOP_LEFT)
+			return EDGE_SNAP_LEFT;
+		if (cur == EDGE_SNAP_TOP_RIGHT)
+			return EDGE_SNAP_RIGHT;
+		if (cur == EDGE_SNAP_LEFT)
+			return EDGE_SNAP_BOTTOM_LEFT;
+		if (cur == EDGE_SNAP_RIGHT)
+			return EDGE_SNAP_BOTTOM_RIGHT;
+		if (cur == EDGE_SNAP_BOTTOM_LEFT || cur == EDGE_SNAP_BOTTOM_RIGHT)
+			return EDGE_SNAP_NONE;
+		if (want_minimize)
+			*want_minimize = true;
+		return EDGE_SNAP_NONE;
+	default:
+		return cur;
 	}
 }
 

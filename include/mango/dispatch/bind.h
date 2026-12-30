@@ -81,6 +81,7 @@ int32_t quit(const Arg *arg);
 int32_t move_resize(const Arg *arg);
 int32_t exchange_client(const Arg *arg);
 int32_t move_client(const Arg *arg);
+int32_t snap_window(const Arg *arg);
 int32_t exchange_stack_client(const Arg *arg);
 int32_t kill_client(const Arg *arg);
 int32_t smart_kill_client(const Arg *arg);

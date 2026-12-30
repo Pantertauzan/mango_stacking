@@ -46,6 +46,10 @@ typedef enum EdgeSnapZone {
 	EDGE_SNAP_LEFT,
 	EDGE_SNAP_RIGHT,
 	EDGE_SNAP_MAXIMIZE,
+	EDGE_SNAP_TOP_LEFT,
+	EDGE_SNAP_TOP_RIGHT,
+	EDGE_SNAP_BOTTOM_LEFT,
+	EDGE_SNAP_BOTTOM_RIGHT,
 } EdgeSnapZone;
 
 #define ISTILED(A)                                                             \

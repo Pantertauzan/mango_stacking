@@ -20,6 +20,7 @@
 #include "mango/layout/scroll.h"
 #include "mango/layout/tag_ratio.h"
 #include "mango/manage/client.h"
+#include "mango/manage/drag_drop.h"
 #include "mango/manage/misc.h"
 #include "mango/manage/monitor.h"
 #include "mango/manage/tab.h"
@@ -218,6 +219,97 @@ int32_t move_client(const Arg *arg) {
 	} else {
 		tc = get_focused_stack_client(tc, c);
 		client_exchange(c, tc);
+	}
+
+	if (config.warpcursor)
+		pointer_warp_to_client(c);
+	return 0;
+}
+
+int32_t snap_window(const Arg *arg) {
+	if (!server.selected_monitor)
+		return 0;
+
+	Client *c = arg->tc ? arg->tc : server.selected_monitor->sel;
+	if (!c || !c->mon || c->iskilling || c->isfullscreen)
+		return 0;
+
+	if (!c->isfloating)
+		return exchange_client(arg);
+
+	if (c->mon->isoverview || workspace_overview_is_active_on(c->mon))
+		return 0;
+
+	EdgeSnapZone cur =
+		c->ismaximizescreen ? EDGE_SNAP_MAXIMIZE : c->edge_snap_zone;
+	bool want_minimize = false;
+	bool want_cross_monitor = false;
+	EdgeSnapZone next =
+		edge_snap_next_zone(cur, arg->i, &want_minimize, &want_cross_monitor);
+
+	if (want_minimize) {
+		if (!c->isminimized)
+			set_minimized(c);
+		return 0;
+	}
+
+	Monitor *m = c->mon;
+	if (want_cross_monitor) {
+		Monitor *tm = monitor_from_direction(arg->i);
+		if (tm && tm != m && tm->wlr_output->enabled) {
+			client_set_monitor(c, tm, tm->tagset[tm->seltags], true);
+			m = tm;
+			next = (arg->i == LEFT) ? EDGE_SNAP_RIGHT : EDGE_SNAP_LEFT;
+		}
+	}
+
+	if (cur == EDGE_SNAP_NONE && next != EDGE_SNAP_NONE &&
+		!c->has_pre_snap_geom) {
+		c->pre_snap_geom = c->geom;
+		c->has_pre_snap_geom = true;
+	}
+
+	c->iscustomsize = 1;
+	if (next == EDGE_SNAP_MAXIMIZE) {
+		c->edge_snap_zone = EDGE_SNAP_MAXIMIZE;
+		if (c->has_pre_snap_geom)
+			c->float_geom = c->pre_snap_geom;
+		if (!c->ismaximizescreen)
+			client_set_maximize_screen(c, 1, false);
+	} else if (next == EDGE_SNAP_NONE) {
+		struct wlr_box restored;
+		if (c->has_pre_snap_geom && c->pre_snap_geom.width > 0 &&
+			c->pre_snap_geom.height > 0) {
+			restored = c->pre_snap_geom;
+		} else {
+			int32_t w = MANGO_MAX(200, m->w.width * 2 / 3);
+			int32_t h = MANGO_MAX(200, m->w.height * 2 / 3);
+			restored = (struct wlr_box){
+				.x = m->w.x + (m->w.width - w) / 2,
+				.y = m->w.y + (m->w.height - h) / 2,
+				.width = w,
+				.height = h,
+			};
+		}
+		if (c->ismaximizescreen) {
+			client_pending_maximized_state(c, 0);
+			if (!c->force_fakemaximize)
+				client_set_maximized(c, false);
+		}
+		c->edge_snap_zone = EDGE_SNAP_NONE;
+		c->has_pre_snap_geom = false;
+		c->float_geom = restored;
+		resize(c, restored, (ResizeOpts){.interact = 0});
+	} else {
+		if (c->ismaximizescreen) {
+			client_pending_maximized_state(c, 0);
+			if (!c->force_fakemaximize)
+				client_set_maximized(c, false);
+		}
+		struct wlr_box box = edge_snap_target_box(m->w, next);
+		c->edge_snap_zone = next;
+		c->float_geom = box;
+		resize(c, box, (ResizeOpts){.interact = 0});
 	}
 
 	if (config.warpcursor)
