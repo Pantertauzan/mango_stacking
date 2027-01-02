@@ -47,6 +47,7 @@ void handle_foreign_minimize_request(struct wl_listener *listener, void *data) {
 		c->is_in_scratchpad = 0;
 		c->isnamedscratchpad = 0;
 		client_update_border_color(c);
+		c->scratchpad_tagin = true;
 		show_hide_client(c);
 		arrange(c->mon, true, false);
 		return;

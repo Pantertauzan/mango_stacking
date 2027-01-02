@@ -186,8 +186,8 @@ static int32_t client_close_animation_type(const Client *c) {
 			   : config.animation_type_close;
 }
 
-static struct wlr_box slide_offset(int32_t edge, const struct wlr_box *box,
-								   const struct wlr_box *area) {
+struct wlr_box slide_offset(int32_t edge, const struct wlr_box *box,
+							const struct wlr_box *area) {
 	if (edge == UNDIR) {
 		const int32_t edges[4] = {DOWN, RIGHT, UP, LEFT};
 		const int32_t distances[4] = {

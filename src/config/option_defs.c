@@ -138,6 +138,32 @@ static void set_bezier_curve(AnimationCurve *curve, double x1, double y1,
 	curve->bezier[3] = y2;
 }
 
+static bool parse_slide_direction(const char *value, int32_t *out) {
+	if (!value || !value[0])
+		return false;
+	if (strcasecmp(value, "up") == 0) {
+		*out = UP;
+		return true;
+	}
+	if (strcasecmp(value, "down") == 0) {
+		*out = DOWN;
+		return true;
+	}
+	if (strcasecmp(value, "left") == 0) {
+		*out = LEFT;
+		return true;
+	}
+	if (strcasecmp(value, "right") == 0) {
+		*out = RIGHT;
+		return true;
+	}
+	if (strcasecmp(value, "auto") == 0) {
+		*out = UNDIR;
+		return true;
+	}
+	return false;
+}
+
 static void clear_action_arg(Arg *arg) {
 	free(arg->v);
 	free(arg->v2);
@@ -168,6 +194,24 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
 		config->animation_fade_out = atoi(value);
 	} else if (strcmp(key, "tag_animation_direction") == 0) {
 		config->tag_animation_direction = atoi(value);
+	} else if (strcmp(key, "animation_direction_minimize") == 0) {
+		if (!parse_slide_direction(value,
+								   &config->animation_direction_minimize)) {
+			mango_error(false, WLR_ERROR,
+						"Invalid animation_direction_minimize (expected "
+						"up|down|left|right|auto): %s\n",
+						value);
+			return false;
+		}
+	} else if (strcmp(key, "animation_direction_unminimize") == 0) {
+		if (!parse_slide_direction(value,
+								   &config->animation_direction_unminimize)) {
+			mango_error(false, WLR_ERROR,
+						"Invalid animation_direction_unminimize (expected "
+						"up|down|left|right|auto): %s\n",
+						value);
+			return false;
+		}
 	} else if (strcmp(key, "zoom_initial_ratio") == 0) {
 		config->zoom_initial_ratio = atof(value);
 	} else if (strcmp(key, "zoom_end_ratio") == 0) {
@@ -2658,6 +2702,8 @@ void set_value_default() {
 	config.animation_fade_in = 1;
 	config.animation_fade_out = 1;
 	config.tag_animation_direction = HORIZONTAL;
+	config.animation_direction_minimize = UP;
+	config.animation_direction_unminimize = UP;
 	config.zoom_initial_ratio = 0.4f;
 	config.zoom_end_ratio = 0.8f;
 	config.fadein_begin_opacity = 0.5f;
@@ -3020,6 +3066,12 @@ void override_config(void) {
 	config.layer_animations = CLAMP_INT(config.layer_animations, 0, 1);
 	config.tag_animation_direction =
 		CLAMP_INT(config.tag_animation_direction, 0, 1);
+	if (config.animation_direction_minimize < UP ||
+		config.animation_direction_minimize > UNDIR)
+		config.animation_direction_minimize = UP;
+	if (config.animation_direction_unminimize < UP ||
+		config.animation_direction_unminimize > UNDIR)
+		config.animation_direction_unminimize = UP;
 	config.animation_fade_in = CLAMP_INT(config.animation_fade_in, 0, 1);
 	config.animation_fade_out = CLAMP_INT(config.animation_fade_out, 0, 1);
 	config.zoom_initial_ratio =

@@ -132,6 +132,10 @@ no_radius_when_single=0      # 0 | 1 (disables corner radius when only 1 normal 
 # focus_color default:            0xc66b25ff (orange — used when tiled or normal floating)
 # maximized_screen_color default: 0x89aa61ff (green  — used when ismaximizescreen=1)
 
+# Minimize / unminimize slide direction
+animation_direction_minimize=up    # up | down | left | right | auto (closest edge)
+animation_direction_unminimize=up  # up | down | left | right | auto (closest edge)
+
 # Middle-click scrolling
 autoscroll_mode=wheel        # off | hold | wheel
 autoscroll_speed=1.5         # 0.1..20.0
@@ -147,6 +151,6 @@ autoscroll_threshold_ms=180  # ms (0..1000)
 - **Single window in `stacking` mode:** Opens floating at `2/3` of the work area (not auto-maximized) unless a remembered position exists in `window_positions.json`. Maximizing sets `ismaximizescreen=1`, switches border color to `maximized_screen_color` (green by default), respects `smart_gaps=1` (0 outer gaps when alone), and switches the titlebar maximize button to the two-square restore icon (`⧉`). Exiting fullscreen restores the exact pre-fullscreen floating geometry, snap zone, or maximized state.
 - **Window position persistence:** Floating/stacking windows save `(x, y, width, height, monitor, maximized)` per `app_id` on close and compositor exit, clamping into the target monitor work area on restore and staggering `+32,+32` if another instance is already at that exact position. Explicit `window_rule` `monitor:` / `offset_x` / `offset_y` / `width` / `height` take precedence.
 - **Blur behind translucent windows:** Set `blur_optimized=0` to see windows behind translucent apps (e.g. Chrome behind Alacritty); `blur_optimized=1` intentionally samples the cached wallpaper only.
-- **Minimized windows & taskbars:** `set_minimized()` sets `tags=0` and `minimized=true` in `get_state`; call `{"cmd":"focus_window","id":<id>}` over `mango-qs.sock` (or `wlr-foreign-toplevel` `unset_minimized`/`activate`) to restore from a taskbar/dock.
+- **Minimized windows & taskbars:** `set_minimized()` sets `tags=0` and `minimized=true` in `get_state` and slides the window out toward `animation_direction_minimize` (`up`|`down`|`left`|`right`|`auto`, default `up`). Calling `{"cmd":"focus_window","id":<id>}` over `mango-qs.sock`, `wlr-foreign-toplevel` `unset_minimized`/`activate`, `restore_minimized`, or `toggle_scratchpad` slides it back in from `animation_direction_unminimize` (default `up`). Hot-reloadable via `inotify` or `setoption`.
 - **Hot-reload:** Editing any sourced file under `~/.config/mango_conf/` triggers `inotify` reload automatically; `titlebar_*`, `autoscroll_*`, `edge_snap_*`, and `qs_ipc_enable` reapply live.
 - **CLI flags:** `-v` version, `-u`/`--update` pull+rebuild+install+restart, `-c <file>` custom config, `-p` validate config, `-d` debug log, `-s <cmd>` startup command, `-r <fd>` readiness notification.

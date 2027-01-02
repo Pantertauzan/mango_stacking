@@ -77,12 +77,12 @@ void set_arrange_visible(Monitor *m, Client *c, bool want_animation) {
 		client_update_visibility(c);
 	}
 
-	/* Scratchpad clients slide in from above the monitor when shown */
-	if (SCRATCHPAD_SHOWN(c) && c->scratchpad_tagin) {
+	/* Minimized / scratchpad clients slide in from the configured edge */
+	if (c->scratchpad_tagin) {
 		c->scratchpad_tagin = false;
 		c->animation.tag_from_rule = false;
 		c->animation.tagouted = false;
-		/* Reverse an in-flight hide instead of restarting from the top. */
+		/* Reverse an in-flight hide instead of restarting from the edge. */
 		bool reversing =
 			c->animation.tagouting && c->animation.running &&
 			!wlr_box_equal(&c->animation.current, &c->animation.initial);
@@ -94,7 +94,11 @@ void set_arrange_visible(Monitor *m, Client *c, bool want_animation) {
 				c->animainit_geom.x = c->animation.current.x;
 				c->animainit_geom.y = c->animation.current.y;
 			} else {
-				c->animainit_geom.y = c->mon->m.y - c->geom.height;
+				const struct wlr_box offset = slide_offset(
+					config.animation_direction_unminimize, &c->geom, &c->mon->m);
+				c->animainit_geom.x += offset.x;
+				c->animainit_geom.y += offset.y;
+				c->animation.running = false;
 			}
 		} else {
 			c->animation.tagining = false;
@@ -205,13 +209,16 @@ void set_arrange_hidden(Monitor *m, Client *c, bool want_animation) {
 		return;
 	}
 
-	/* Scratchpad windows slide up and out when hidden */
+	/* Minimized / scratchpad windows slide out toward the configured edge */
 	if (!(c->tags & TAG0_MASK) && c->is_in_scratchpad && c->isminimized) {
 		if (client_animations_enabled(c) && !c->animation.tagouted) {
+			const struct wlr_box offset = slide_offset(
+				config.animation_direction_minimize, &c->geom, &c->mon->m);
 			c->animation.tagouting = true;
 			c->animation.tagining = false;
 			c->pending = c->geom;
-			c->pending.y = c->mon->m.y - c->geom.height;
+			c->pending.x += offset.x;
+			c->pending.y += offset.y;
 			resize(c, c->geom, (ResizeOpts){.interact = 0});
 		} else {
 			c->animation.running = false;

@@ -3422,6 +3422,7 @@ void client_active(Client *c) {
 		c->is_in_scratchpad = 0;
 		c->isnamedscratchpad = 0;
 		client_update_border_color(c);
+		c->scratchpad_tagin = true;
 		show_hide_client(c);
 		arrange(c->mon, true, false);
 		return;
@@ -4018,6 +4019,7 @@ void unminimize(Client *c) {
 		client_pending_minimized_state(c, 0);
 		client_reparent_group(c);
 		client_update_border_color(c);
+		c->scratchpad_tagin = true;
 		arrange(c->mon, false, false);
 		client_focus(c, (FocusOpts){.lift = true});
 		if (c->foreign_toplevel)

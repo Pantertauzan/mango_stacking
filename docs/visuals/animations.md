@@ -134,3 +134,19 @@ Control the direction of tag switch animations.
 | Setting | Default | Description |
 | :--- | :--- | :--- |
 | `tag_animation_direction` | `1` | Tag animation direction (1: horizontal, 0: vertical) |
+
+## Minimize / Unminimize Direction
+
+Control which monitor edge windows slide toward when minimized (hidden) and slide in from when unminimized (restored).
+
+Available directions: `up`, `down`, `left`, `right`, `auto` (nearest monitor edge).
+
+| Setting | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `animation_direction_minimize` | string | `up` | Edge windows slide toward when minimized |
+| `animation_direction_unminimize` | string | `up` | Edge windows slide in from when restored |
+
+```ini
+animation_direction_minimize=down
+animation_direction_unminimize=down
+```

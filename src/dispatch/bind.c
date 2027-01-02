@@ -1043,6 +1043,7 @@ int32_t restore_minimized(const Arg *arg) {
 		return 0;
 
 	bool isfloating_before_scratchpad = c->isfloating_before_scratchpad;
+	bool was_minimized = c->isminimized != 0;
 
 	/* Clear scratchpad & minimized state */
 	c->is_in_scratchpad = 0;
@@ -1059,7 +1060,10 @@ int32_t restore_minimized(const Arg *arg) {
 	c->oldtags = c->tags;
 	c->mon = server.selected_monitor;
 
-	c->is_pending_open_animation = true;
+	if (was_minimized)
+		c->scratchpad_tagin = true;
+	else
+		c->is_pending_open_animation = true;
 	client_set_floating(c, isfloating_before_scratchpad, true);
 	client_update_border_color(c);
 	client_focus(c, (FocusOpts){.lift = true});

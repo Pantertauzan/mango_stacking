@@ -17,6 +17,8 @@ bool is_horizontal_stack_layout(Monitor *monitor);
 bool is_horizontal_right_stack_layout(Monitor *monitor);
 
 int32_t is_special_animation_rule(Client *client);
+struct wlr_box slide_offset(int32_t edge, const struct wlr_box *box,
+							const struct wlr_box *area);
 void set_overview_enter_animation(Client *c);
 void set_client_open_animation(Client *c, struct wlr_box geo);
 

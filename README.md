@@ -106,6 +106,12 @@ autoscroll_deadzone=12
 # Hold duration in ms to distinguish quick middle-click paste from autoscroll (0 - 1000)
 autoscroll_threshold_ms=180
 
+# --- Minimize / Unminimize Slide Direction ---
+# Direction windows slide out when minimized and slide in from when restored.
+# Options: up (default), down, left, right, auto (closest monitor edge)
+animation_direction_minimize=down
+animation_direction_unminimize=down
+
 # --- Quickshell Live JSON IPC ---
 # Enable NDJSON socket at $XDG_RUNTIME_DIR/mango-qs.sock (exports MANGO_QS_SOCKET)
 qs_ipc_enable=1

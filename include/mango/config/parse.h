@@ -380,6 +380,8 @@ typedef struct {
 	int32_t animation_fade_in;
 	int32_t animation_fade_out;
 	int32_t tag_animation_direction;
+	int32_t animation_direction_minimize;
+	int32_t animation_direction_unminimize;
 	float zoom_initial_ratio;
 	float zoom_end_ratio;
 	float fadein_begin_opacity;
