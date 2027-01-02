@@ -3975,6 +3975,8 @@ void set_minimized(Client *c) {
 	if (!c || !c->mon || c == server.grab_client)
 		return;
 
+	bool was_focused = (c->mon->sel == c);
+
 	if (!c->is_in_scratchpad)
 		c->isfloating_before_scratchpad = c->isfloating;
 
@@ -3989,6 +3991,10 @@ void set_minimized(Client *c) {
 	client_focus(client_focus_top(server.selected_monitor),
 				 (FocusOpts){.lift = true});
 	arrange(c->mon, false, false);
+	/* Keep the minimizing window above the newly focused window in its layer
+	 * while sliding out, since client_focus(.lift = true) raised the one below. */
+	if (was_focused && c->animation.tagouting)
+		client_raise_group(c);
 
 	if (c->foreign_toplevel)
 		wlr_foreign_toplevel_handle_v1_set_activated(c->foreign_toplevel,
